@@ -26,7 +26,7 @@ export function PlateExample({ className }: { className?: string }) {
     >
       <p aria-hidden="true">
         <span>{step === "calling" ? "Chamando agora" : "Senha atual"}</span>
-        <span>{step === "calling" ? "Dirija-se ao balcão" : ""}</span>
+        <span>{step === "calling" ? "É a sua vez" : ""}</span>
       </p>
       <Plate
         code={step === "before" ? "A041" : "A042"}

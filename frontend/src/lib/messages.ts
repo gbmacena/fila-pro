@@ -13,7 +13,7 @@ const MESSAGES: Record<string, string> = {
     "Não foi possível falar com o servidor. Verifique a internet e tente de novo.",
   "ThrottlerException: Too Many Requests":
     "Muitas ações em pouco tempo. Espere um minuto e tente de novo.",
-  "Usuário não autenticado": "Entre com a conta do local para gerar senhas.",
+  "Usuário não autenticado": "Entre com a sua conta para gerar senhas.",
 };
 
 export function readableError(error: unknown): string {

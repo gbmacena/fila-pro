@@ -22,7 +22,7 @@ export default function QueueEntry() {
       const token = localStorage.getItem("token");
       if (!token) {
         setNeedsLogin(true);
-        setError("Este aparelho ainda não está ligado à conta do local.");
+        setError("Este aparelho ainda não entrou em nenhuma conta.");
         return;
       }
 
@@ -37,7 +37,7 @@ export default function QueueEntry() {
   };
 
   return (
-    <div className="balcao">
+    <div className="pagina-bilhete">
       <header className="barra">
         <Logo />
         <Link className="link" href="/dashboard">

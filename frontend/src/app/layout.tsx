@@ -10,9 +10,9 @@ const overpass = Overpass({
 });
 
 export const metadata: Metadata = {
-  title: "FilaPro: senhas de atendimento com tela para TV",
+  title: "FilaPro: senhas de atendimento em tempo real",
   description:
-    "Gere senhas, chame a próxima e mostre o número na TV da sala de espera, em tempo real.",
+    "Gere senhas, chame a próxima e mostre o número em uma tela, em tempo real.",
 };
 
 export const viewport: Viewport = {

@@ -66,7 +66,7 @@ export default function PublicPanel() {
   } else if (current) {
     label = "Senha atual";
   } else if (queue) {
-    label = "Balcão livre";
+    label = "Nenhuma chamada agora";
     message = isEmpty ? "Ninguém na fila" : "Aguarde a próxima chamada";
   }
 
@@ -74,10 +74,10 @@ export default function PublicPanel() {
     <main className={styles.screen} data-estado={state} data-vazia={isEmpty}>
       <p className="sr-only" role="status">
         {isLost
-          ? "Sem conexão. Confirme sua senha no balcão."
+          ? "Sem conexão. Confirme sua senha com o atendente."
           : current
             ? justCalled
-              ? `Senha ${current}, dirija-se ao balcão.`
+              ? `Senha ${current}, é a sua vez.`
               : `Senha atual: ${current}.`
             : `${message}.`}
       </p>
@@ -87,14 +87,14 @@ export default function PublicPanel() {
           <>
             <h1 className={styles.lost}>
               <WifiOff aria-hidden="true" />
-              Sem conexão. Confirme sua senha no balcão.
+              Sem conexão. Confirme sua senha com o atendente.
             </h1>
             <p className={styles.lostNote}>Tentando reconectar</p>
           </>
         ) : (
           <>
             <h1>{label}</h1>
-            {justCalled && <p>Dirija-se ao balcão</p>}
+            {justCalled && <p>É a sua vez</p>}
           </>
         )}
       </header>

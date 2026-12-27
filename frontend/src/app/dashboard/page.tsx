@@ -166,7 +166,7 @@ export default function Dashboard() {
         >
           <div className={styles.deskHead}>
             <h1>Senha atual</h1>
-            <p>{current ? "em atendimento no balcão" : ""}</p>
+            <p>{current ? "em atendimento" : ""}</p>
           </div>
 
           {current ? (
@@ -175,7 +175,7 @@ export default function Dashboard() {
             <div className={styles.empty}>
               <p>
                 {hasData
-                  ? "Balcão livre"
+                  ? "Ninguém em atendimento"
                   : error
                     ? "A fila não carregou"
                     : "Carregando a fila"}
@@ -268,7 +268,7 @@ export default function Dashboard() {
               <p className={styles.issued} role="status">
                 {ticket ? (
                   <>
-                    <strong>{ticket.code}</strong> gerada. Diga ao cliente.
+                    <strong>{ticket.code}</strong> gerada. Avise a pessoa.
                   </>
                 ) : hasData ? (
                   `Senha nova entra como ${total + 1}ª da fila.`

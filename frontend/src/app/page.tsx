@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import styles from "./home.module.css";
 
 const PLACES = [
+  ["Restaurante", "o prato"],
   ["Clínica", "a consulta"],
   ["Laboratório", "a coleta"],
-  ["Restaurante", "o prato"],
   ["Lanchonete", "o lanche"],
   ["Cartório", "a certidão"],
   ["Oficina", "o carro pronto"],
@@ -16,12 +16,12 @@ const PLACES = [
 
 const FACTS = [
   [
-    "O que precisa ter na TV?",
+    "O que a tela precisa ter?",
     "Um navegador. Abra o endereço da tela pública, coloque em tela cheia e pronto. Funciona deitada ou em pé.",
   ],
   [
     "Quem espera precisa de conta?",
-    "Não. A tela pública abre sem login, na TV ou no celular. Só o atendente entra com usuário e senha.",
+    "Não. A tela pública abre sem login, em uma TV, em um monitor ou no celular. Só o atendente entra com usuário e senha.",
   ],
   [
     "Dá para chamar sem o mouse?",
@@ -29,7 +29,7 @@ const FACTS = [
   ],
   [
     "E se a internet cair?",
-    "A placa apaga e a tela avisa para confirmar a senha no balcão, em vez de mostrar um número velho como se fosse o atual. Quando a internet volta, ela se atualiza sozinha.",
+    "A placa apaga e a tela avisa para confirmar a senha com o atendente, em vez de mostrar um número velho como se fosse o atual. Quando a internet volta, ela se atualiza sozinha.",
   ],
   [
     "Quantas filas cabem em uma conta?",
@@ -70,13 +70,13 @@ export default function Home() {
         <PlateExample className={styles.sign} />
         <section className={styles.offer}>
           <h1>
-            <span>Chame a senha no balcão.</span>{" "}
-            <span>A TV da sala mostra na hora.</span>
+            <span>Chame a próxima senha.</span>{" "}
+            <span>A tela mostra na hora.</span>
           </h1>
           <div>
             <p>
               O FilaPro gera as senhas, organiza a fila e põe o número atual em
-              uma tela que se lê do fundo da sala.
+              uma tela que se lê de longe.
             </p>
             <div className={styles.buttons}>
               <Button variant="sign" size="lg" asChild>
@@ -121,7 +121,7 @@ export default function Home() {
               <div className={styles.screen} aria-hidden="true">
                 <p>
                   <span>Chamando agora</span>
-                  <span>Dirija-se ao balcão</span>
+                  <span>É a sua vez</span>
                 </p>
                 <Plate code="A043" state="chamando" />
                 <Strip codes={["A044", "A045", "A046", "A047", "A048"]} />
@@ -150,7 +150,7 @@ export default function Home() {
         </section>
 
         <section className={styles.facts}>
-          <h2>Antes de ligar a TV</h2>
+          <h2>Antes de ligar a tela</h2>
           <dl>
             {FACTS.map(([question, answer]) => (
               <div key={question}>

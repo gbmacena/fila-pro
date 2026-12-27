@@ -265,31 +265,31 @@
     right: calc(var(--furo) * -1);
   }
 
-  /* Balcão: fundo amarelo com o bilhete pendurado na fenda. Entrar, criar conta e retirar senha. */
-  .balcao {
+  /* Página de bilhete: fundo amarelo com o bilhete pendurado na fenda. Entrar, criar conta e retirar senha. */
+  .pagina-bilhete {
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
     background: var(--placa);
   }
-  .balcao main {
+  .pagina-bilhete main {
     flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(26rem, 32vw, 38rem);
     gap: var(--e-5);
     padding: 0 var(--margem) var(--e-5);
   }
-  .balcao .fala {
+  .pagina-bilhete .fala {
     align-self: end;
     max-width: 76rem;
   }
-  .balcao .fala h1 {
+  .pagina-bilhete .fala h1 {
     font-size: clamp(2.5rem, 0.6rem + 7vw, 9.5rem);
     font-weight: 900;
     line-height: 0.96;
     letter-spacing: -0.03em;
   }
-  .balcao .fala p {
+  .pagina-bilhete .fala p {
     margin-top: var(--e-3);
     max-width: 30rem;
     font-size: var(--t-guia);
@@ -376,22 +376,22 @@
   .barra {
     min-height: 60px;
   }
-  .balcao .bilhetao h2 {
+  .pagina-bilhete .bilhetao h2 {
     font-size: 1.75rem;
   }
-  .balcao main {
+  .pagina-bilhete main {
     display: flex;
     flex-direction: column;
     gap: var(--e-4);
     padding-bottom: var(--e-4);
   }
-  .balcao .bilhetao {
+  .pagina-bilhete .bilhetao {
     order: -1;
     width: 100%;
     max-width: 30rem;
     padding-top: var(--e-3);
   }
-  .balcao .fala {
+  .pagina-bilhete .fala {
     align-self: start;
   }
 }

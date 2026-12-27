@@ -96,7 +96,7 @@
 .screen[data-estado="apagada"] .strip li {
   background: #a9a9a4;
 }
-/* Fila vazia e balcão livre: a placa toma a tela toda. */
+/* Fila vazia e ninguém em atendimento: a placa toma a tela toda. */
 .screen[data-vazia="true"] {
   grid-template-rows: auto minmax(0, 1fr);
 }

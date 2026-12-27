@@ -35,7 +35,7 @@ export default function Login() {
   };
 
   return (
-    <div className="balcao">
+    <div className="pagina-bilhete">
       <header className="barra">
         <Logo />
         <Link className="link" href="/">

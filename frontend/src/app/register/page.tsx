@@ -77,7 +77,7 @@ export default function Register() {
     fieldError?.field === "confirmPassword" ? fieldError.message : null;
 
   return (
-    <div className="balcao">
+    <div className="pagina-bilhete">
       <header className="barra">
         <Logo />
         <Link className="link" href="/">
@@ -89,7 +89,7 @@ export default function Register() {
           <h1>A primeira senha é a A001</h1>
           <p>
             Cada conta tem uma fila e uma tela pública com endereço próprio,
-            para abrir na TV.
+            para abrir na TV ou em outra tela.
           </p>
         </div>
         <div className="bilhetao">
