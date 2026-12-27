@@ -111,9 +111,11 @@ export function DeskPreview({
             {next.map((item, index) => (
               <li key={item} className="bilhete">
                 <span className="num">{item}</span>
-                {index === 0
-                  ? "é a próxima"
-                  : `cerca de ${(index + 1) * 4} minutos`}
+                <span className={styles.wait}>
+                  {index === 0
+                    ? "é a próxima"
+                    : `cerca de ${(index + 1) * 4} minutos`}
+                </span>
               </li>
             ))}
           </ol>

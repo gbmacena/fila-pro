@@ -206,13 +206,48 @@
   color: var(--texto-2);
   font-size: 1.35cqi;
 }
-.deskStrip li > span {
+.deskStrip li > :first-child {
   color: var(--tinta);
   font-size: 2.2cqi;
 }
 .deskStrip li:first-child {
   height: 7cqi;
 }
-.deskStrip li:first-child > span {
+.deskStrip li:first-child > :first-child {
   font-size: 3.6cqi;
+}
+
+/* Miniatura estreita: some o que ficaria ilegível e o resto cresce. */
+@container (max-width: 560px) {
+  .wait,
+  .deskStrip li:nth-child(n + 6) {
+    display: none;
+  }
+  .work b,
+  .line b {
+    font-size: 3.5cqi;
+  }
+  .small {
+    display: grid;
+    place-items: center;
+    padding: 1.2cqi 0.5cqi;
+    font-size: 3.4cqi;
+    line-height: 1.1;
+  }
+  .call {
+    font-size: 4.2cqi;
+  }
+  .deskStrip li {
+    justify-content: center;
+    height: 9.8cqi;
+  }
+  .deskStrip li > :first-child {
+    font-size: 4.6cqi;
+  }
+  .deskStrip li:first-child {
+    height: 11.6cqi;
+  }
+  .deskStrip li:first-child > :first-child {
+    font-size: 6cqi;
+  }
 }

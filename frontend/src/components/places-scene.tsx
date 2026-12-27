@@ -213,7 +213,7 @@ export function ClinicRoom() {
 
 export function WorkshopRoom() {
   return (
-    <Room label="Oficina: um carro no elevador e uma pessoa esperando a senha A007">
+    <Room label="Oficina: um carro no elevador, a tela mostra a senha A007 e uma pessoa espera com a A008">
       <Tv x={244} y={34} code="A007" />
       {/* carro no elevador */}
       <g transform="translate(0 -52)">
