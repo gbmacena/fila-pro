@@ -1,125 +1,402 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* FilaPro: placa amarela, tinta preta, bilhete branco. */
+:root {
+  --placa: #ffcb05;
+  --tinta: #000000;
+  --papel: #ffffff;
+  --apagado: #d6d6d2;
+  --texto-2: #55534c;
+  --texto-2-claro: #c9c7bf;
+  --linha: #c9c7bf;
+  --erro: #b3140a;
+  --erro-fundo: #ffe9e5;
+
+  --t-nota: 0.9375rem;
+  --t-corpo: 1.0625rem;
+  --t-guia: 1.3125rem;
+  --t-secao: clamp(2.25rem, 1.5rem + 3vw, 4rem);
+  --t-abertura: clamp(2.125rem, 1.4rem + 2.7vw, 3.75rem);
+
+  --e-2: 1rem;
+  --e-3: 1.5rem;
+  --e-4: 2.5rem;
+  --e-5: 4rem;
+  --e-6: 7rem;
+  --margem: clamp(1.25rem, 4vw, 4rem);
+
+  --sai: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* nomes que os componentes de base esperam */
+  --radius: 0.25rem;
+  --background: var(--papel);
+  --foreground: var(--tinta);
+  --popover: var(--tinta);
+  --popover-foreground: var(--papel);
+  --primary: var(--tinta);
+  --primary-foreground: var(--papel);
+  --secondary: #ecebe6;
+  --secondary-foreground: var(--tinta);
+  --muted: #ecebe6;
+  --muted-foreground: var(--texto-2);
+  --accent: var(--placa);
+  --accent-foreground: var(--tinta);
+  --destructive: var(--erro);
+  --border: var(--linha);
+  --input: var(--tinta);
+  --ring: var(--tinta);
+}
 
 @theme inline {
+  --font-sans: var(--font-overpass);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
-}
-
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-overpass), Arial, sans-serif;
+    font-size: var(--t-corpo);
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--tinta);
+    color: var(--placa);
+  }
+  :focus-visible {
+    outline: 3px solid var(--foco, var(--tinta));
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* A Overpass assenta alta na linha: .num corrige e deixa a maiúscula no centro da caixa. */
+  .num {
+    display: block;
+    position: relative;
+    top: 0.1em;
+    font-weight: 900;
+    line-height: 0.74;
+    white-space: nowrap;
+  }
+
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-top: 0.15em;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+  .link:hover {
+    text-decoration-thickness: 4px;
+  }
+
+  /* Barra preta do topo: também é a fenda de onde os bilhetes saem. */
+  .barra {
+    --foco: var(--placa);
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--e-2);
+    min-height: 72px;
+    padding: 0 var(--margem);
+    background: var(--tinta);
+    color: var(--papel);
+  }
+  .barra nav,
+  .barra .grupo {
+    display: flex;
+    align-items: center;
+    gap: clamp(1rem, 2vw, 2rem);
+  }
+  .barra .link {
+    text-decoration-color: transparent;
+  }
+  .barra .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .marca {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 44px;
+    font-size: 1.5rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+  .marca span {
+    line-height: 1;
+    padding-top: 0.2em;
+  }
+  .marca svg {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* Placa: a senha atual. O número ocupa toda a largura que houver. */
+  .placa {
+    container-type: size;
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--placa);
+    color: var(--tinta);
+  }
+  .placa .num {
+    font-size: min(
+      calc((100cqw - 2 * var(--folga, var(--margem))) / (0.73 + (var(--n, 4) - 1) * 0.65)),
+      128cqh
+    );
+  }
+  .placa[data-estado="chamando"] {
+    background: var(--tinta);
+    color: var(--placa);
+  }
+  .placa[data-estado="apagada"] {
+    background: var(--apagado);
+    color: #5e5e5a;
+  }
+  .placa[data-estado="chamando"] .num {
+    animation: sobe 700ms var(--sai);
+  }
+
+  /* Tira: bilhetes presos uns aos outros pelo picote. */
+  .tira {
+    --fundo: var(--tinta);
+    --furo: 0.5rem;
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .bilhete {
+    position: relative;
+    background: var(--papel);
+    color: var(--tinta);
+  }
+  .bilhete + .bilhete {
+    border: 0 dashed var(--tinta);
+  }
+  .bilhete + .bilhete::before,
+  .bilhete + .bilhete::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    width: calc(var(--furo) * 2);
+    height: calc(var(--furo) * 2);
+    border-radius: 50%;
+    background: var(--fundo);
+  }
+  .tira-deitada {
+    flex-direction: row;
+  }
+  .tira-deitada .bilhete + .bilhete {
+    border-left-width: 2px;
+  }
+  .tira-deitada .bilhete + .bilhete::before,
+  .tira-deitada .bilhete + .bilhete::after {
+    left: calc(var(--furo) * -1 - 1px);
+  }
+  .tira-deitada .bilhete + .bilhete::before {
+    top: calc(var(--furo) * -1);
+  }
+  .tira-deitada .bilhete + .bilhete::after {
+    bottom: calc(var(--furo) * -1);
+  }
+  .tira-em-pe {
+    flex-direction: column;
+  }
+  .tira-em-pe .bilhete + .bilhete {
+    border-top-width: 2px;
+  }
+  .tira-em-pe .bilhete + .bilhete::before,
+  .tira-em-pe .bilhete + .bilhete::after {
+    top: calc(var(--furo) * -1 - 1px);
+  }
+  .tira-em-pe .bilhete + .bilhete::before {
+    left: calc(var(--furo) * -1);
+  }
+  .tira-em-pe .bilhete + .bilhete::after {
+    right: calc(var(--furo) * -1);
+  }
+
+  /* Balcão: fundo amarelo com o bilhete pendurado na fenda. Entrar, criar conta e retirar senha. */
+  .balcao {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: var(--placa);
+  }
+  .balcao main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+    gap: var(--e-5);
+    padding: 0 var(--margem) var(--e-5);
+  }
+  .balcao .fala {
+    align-self: end;
+    max-width: 52rem;
+  }
+  .balcao .fala h1 {
+    font-size: clamp(2.5rem, 0.6rem + 7vw, 7.5rem);
+    font-weight: 900;
+    line-height: 0.96;
+    letter-spacing: -0.03em;
+  }
+  .balcao .fala p {
+    margin-top: var(--e-3);
+    max-width: 30rem;
+    font-size: var(--t-guia);
+    line-height: 1.4;
+  }
+  .bilhetao {
+    position: relative;
+    align-self: start;
+    padding: var(--e-4) clamp(1.25rem, 3vw, 2.5rem) var(--e-4);
+    background: var(--papel);
+  }
+  .bilhetao .picote {
+    position: relative;
+    margin: var(--e-3) calc(clamp(1.25rem, 3vw, 2.5rem) * -1);
+    border-top: 2px dashed var(--tinta);
+  }
+  .bilhetao .picote::before,
+  .bilhetao .picote::after {
+    content: "";
+    position: absolute;
+    top: -13px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--placa);
+  }
+  .bilhetao .picote::before {
+    left: -12px;
+  }
+  .bilhetao .picote::after {
+    right: -12px;
+  }
+
+  .campo {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .campo + .campo {
+    margin-top: 1.125rem;
+  }
+  .campo .ajuda {
+    font-size: var(--t-nota);
+    color: var(--texto-2);
+  }
+  .campo .falha {
+    font-size: var(--t-nota);
+    font-weight: 700;
+    color: var(--erro);
+  }
+
+  .aviso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem var(--e-2);
+    padding: 0.75rem 1rem;
+    border: 2px solid var(--erro);
+    background: var(--erro-fundo);
+    color: #7a0d06;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .aviso > span {
+    flex: 1 1 14rem;
+  }
+
+  .cresce {
+    animation: desce 700ms var(--sai);
+  }
+}
+
+@keyframes sobe {
+  from {
+    transform: translateY(110%);
+  }
+}
+@keyframes desce {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@media (max-width: 860px) {
+  .barra {
+    min-height: 60px;
+  }
+  .balcao main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--e-4);
+    padding-bottom: var(--e-4);
+  }
+  .balcao .bilhetao {
+    order: -1;
+    width: 100%;
+    max-width: 30rem;
+    padding-top: var(--e-3);
+  }
+  .balcao .fala {
+    align-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
   }
 }
