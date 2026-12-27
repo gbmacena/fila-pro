@@ -8,7 +8,7 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { QueueService } from './queue.service';
 import { IQueueGateway } from '../common/interfaces/services.interface';
-import { QueueEvents } from '../common/constants/app.constants';
+import { CORS_ORIGINS, QueueEvents } from '../common/constants/app.constants';
 
 interface JwtPayload {
   sub: string;
@@ -18,7 +18,7 @@ interface JwtPayload {
 }
 
 @WebSocketGateway({
-  cors: { origin: '*', methods: ['GET', 'POST'], allowedHeaders: ['*'] },
+  cors: { origin: CORS_ORIGINS, methods: ['GET', 'POST'] },
 })
 export class QueueGateway
   implements OnGatewayConnection, OnGatewayDisconnect, IQueueGateway
@@ -34,7 +34,7 @@ export class QueueGateway
   handleConnection(client: Socket) {
     try {
       const token = client.handshake.auth?.token as string | undefined;
-      const userId = client.handshake.auth?.userId as string | undefined;
+      const userId = client.handshake.auth?.userId as unknown;
 
       if (token) {
         try {
@@ -46,9 +46,13 @@ export class QueueGateway
           client.disconnect();
           return;
         }
-      } else if (userId) {
+      } else if (typeof userId === 'string' && userId) {
         void client.join(userId);
-        void this.emitPublicQueueUpdate(userId);
+        this.emitPublicQueueUpdate(userId).catch((error) => {
+          // Sem o estado inicial a tela ficaria parada; ao cair, ela tenta de novo.
+          console.error('Public queue state error:', error);
+          client.disconnect();
+        });
       } else {
         client.disconnect();
       }
