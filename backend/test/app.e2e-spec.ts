@@ -117,6 +117,27 @@ describe('FilaPro API (e2e)', () => {
       expect(res.body.data.code).toBeDefined();
     });
 
+    it('two attendants calling together never get the same ticket', async () => {
+      const post = (path: string) =>
+        request(app.getHttpServer())
+          .post(path)
+          .set('Authorization', `Bearer ${token}`);
+      for (let i = 0; i < 3; i++) await post('/tickets');
+
+      const calls = await Promise.all([
+        post('/queue/call-next'),
+        post('/queue/call-next'),
+      ]);
+
+      const called = calls
+        .filter((res) => res.status === 201)
+        .map((res) => res.body.data.current);
+      expect(new Set(called).size).toBe(called.length);
+      expect(await prisma.ticket.count({ where: { status: 'CALLING' } })).toBe(
+        1,
+      );
+    });
+
     it('get public queue', async () => {
       const res = await request(app.getHttpServer()).get(
         `/queue/public-state/${userId}`,

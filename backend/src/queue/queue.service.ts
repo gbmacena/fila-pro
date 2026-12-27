@@ -4,6 +4,7 @@ import { IQueueService } from '../common/interfaces/services.interface';
 import { DEFAULT_AVERAGE_TIME } from '../common/constants/app.constants';
 import {
   NoTicketsInQueueException,
+  TicketAlreadyCalledException,
   TicketNotFoundException,
 } from '../common/exceptions/custom.exceptions';
 
@@ -50,29 +51,30 @@ export class QueueService implements IQueueService {
   }
 
   async callNext(userId: string) {
-    const nextTicket = await this.prisma.ticket.findFirst({
-      where: { status: 'WAITING', userId },
-      orderBy: { createdAt: 'asc' },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const nextTicket = await tx.ticket.findFirst({
+        where: { status: 'WAITING', userId },
+        orderBy: { createdAt: 'asc' },
+      });
 
-    if (!nextTicket) {
-      throw new NoTicketsInQueueException();
-    }
+      if (!nextTicket) {
+        throw new NoTicketsInQueueException();
+      }
 
-    const calling = await this.prisma.ticket.findFirst({
-      where: { status: 'CALLING', userId },
-    });
+      // A condição vai na própria gravação: se dois atendentes chamam juntos, só um consegue.
+      const { count } = await tx.ticket.updateMany({
+        where: { id: nextTicket.id, status: 'WAITING' },
+        data: { status: 'CALLING', calledAt: new Date() },
+      });
 
-    if (calling) {
-      await this.prisma.ticket.update({
-        where: { id: calling.id },
+      if (count === 0) {
+        throw new TicketAlreadyCalledException();
+      }
+
+      await tx.ticket.updateMany({
+        where: { status: 'CALLING', userId, id: { not: nextTicket.id } },
         data: { status: 'DONE', finishedAt: new Date() },
       });
-    }
-
-    await this.prisma.ticket.update({
-      where: { id: nextTicket.id },
-      data: { status: 'CALLING', calledAt: new Date() },
     });
 
     return this.getQueueState(userId);

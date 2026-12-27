@@ -24,6 +24,15 @@ export class TicketNotFoundException extends HttpException {
   }
 }
 
+export class TicketAlreadyCalledException extends HttpException {
+  constructor() {
+    super(
+      'Outro atendente acabou de chamar. Confira a senha atual.',
+      HttpStatus.CONFLICT,
+    );
+  }
+}
+
 export class NoTicketsInQueueException extends HttpException {
   constructor() {
     super('No tickets in queue', HttpStatus.BAD_REQUEST);

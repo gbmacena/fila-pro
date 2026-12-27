@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_AVERAGE_TIME } from '../common/constants/app.constants';
 import {
   NoTicketsInQueueException,
+  TicketAlreadyCalledException,
   TicketNotFoundException,
 } from '../common/exceptions/custom.exceptions';
 import { BadRequestException } from '@nestjs/common';
@@ -61,7 +62,11 @@ describe('QueueService', () => {
         findMany: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
+      $transaction: jest.fn((run: (tx: unknown) => unknown) =>
+        run(mockPrismaService),
+      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -124,79 +129,43 @@ describe('QueueService', () => {
   });
 
   describe('callNext', () => {
-    it('should call next ticket successfully', async () => {
-      const nextTicket = mockTickets.find((t) => t.status === 'WAITING');
-      const callingTicket = mockTickets.find((t) => t.status === 'CALLING');
-
-      prismaService.ticket.findFirst
-
-        .mockResolvedValueOnce(nextTicket)
-
-        .mockResolvedValueOnce(callingTicket);
-
-      jest.mocked(prismaService.ticket.update).mockResolvedValue({
-        id: 'ticket-1',
-        code: 'A001',
-        status: 'CALLING',
-        createdAt: new Date(),
-        calledAt: new Date(),
-        finishedAt: null,
-        userId: mockUserId,
-      });
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue([]);
+    it('should call the next ticket and finish the current one', async () => {
+      prismaService.ticket.findFirst.mockResolvedValue(mockTickets[0]);
+      prismaService.ticket.updateMany.mockResolvedValue({ count: 1 });
+      prismaService.ticket.findMany.mockResolvedValue([]);
 
       await service.callNext(mockUserId);
 
-      expect(prismaService.ticket.update).toHaveBeenCalledWith({
-        where: { id: callingTicket!.id },
-        data: { status: 'DONE', finishedAt: expect.any(Date) },
-      });
-      expect(prismaService.ticket.update).toHaveBeenCalledWith({
-        where: { id: nextTicket!.id },
+      expect(prismaService.ticket.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { id: 'ticket-1', status: 'WAITING' },
         data: { status: 'CALLING', calledAt: expect.any(Date) },
+      });
+      expect(prismaService.ticket.updateMany).toHaveBeenNthCalledWith(2, {
+        where: {
+          status: 'CALLING',
+          userId: mockUserId,
+          id: { not: 'ticket-1' },
+        },
+        data: { status: 'DONE', finishedAt: expect.any(Date) },
       });
     });
 
     it('should throw NoTicketsInQueueException when no waiting tickets', async () => {
-      jest.mocked(prismaService.ticket.findFirst).mockResolvedValue(null);
+      prismaService.ticket.findFirst.mockResolvedValue(null);
 
       await expect(service.callNext(mockUserId)).rejects.toThrow(
         NoTicketsInQueueException,
       );
     });
 
-    it('should call next ticket when no current calling ticket', async () => {
-      const ticketsWithoutCalling = mockTickets.filter(
-        (t) => t.status !== 'CALLING',
+    it('should not finish anyone when another attendant called first', async () => {
+      prismaService.ticket.findFirst.mockResolvedValue(mockTickets[0]);
+      prismaService.ticket.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.callNext(mockUserId)).rejects.toThrow(
+        TicketAlreadyCalledException,
       );
-      const nextTicket = ticketsWithoutCalling.find(
-        (t) => t.status === 'WAITING',
-      );
-
-      prismaService.ticket.findFirst
-
-        .mockResolvedValueOnce(nextTicket)
-
-        .mockResolvedValueOnce(null);
-
-      jest.mocked(prismaService.ticket.update).mockResolvedValue({
-        id: 'ticket-2',
-        code: 'A002',
-        status: 'CALLING',
-        createdAt: new Date(),
-        calledAt: new Date(),
-        finishedAt: null,
-        userId: mockUserId,
-      });
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue([]);
-
-      await service.callNext(mockUserId);
-
-      expect(prismaService.ticket.update).toHaveBeenCalledTimes(1);
-      expect(prismaService.ticket.update).toHaveBeenCalledWith({
-        where: { id: nextTicket!.id },
-        data: { status: 'CALLING', calledAt: expect.any(Date) },
-      });
+      expect(prismaService.ticket.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 
