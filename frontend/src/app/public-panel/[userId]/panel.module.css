@@ -1,0 +1,195 @@
+/* Lida a 5 metros. Tudo aqui se mede pela tela, não pelo texto do navegador. */
+.screen {
+  --u: min(1vw, 1.7778vh);
+  --folga: calc(var(--u) * 3);
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--tinta);
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 2.3) calc(var(--u) * 3) calc(var(--u) * 1.5);
+  background: var(--placa);
+  color: var(--tinta);
+  font-size: calc(var(--u) * 4);
+  font-weight: 800;
+  line-height: 1;
+}
+.head h1 {
+  font-size: inherit;
+}
+.head[data-estado="chamando"] {
+  background: var(--tinta);
+  color: var(--placa);
+}
+.head[data-estado="apagada"] {
+  background: var(--tinta);
+  color: var(--papel);
+}
+.head svg {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+}
+.lost {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.lostNote {
+  font-size: 0.6em;
+  font-weight: 600;
+}
+
+.message {
+  display: grid;
+  place-content: center;
+  gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 3);
+  background: var(--placa);
+  text-align: center;
+}
+.message p {
+  max-width: 13ch;
+  font-size: calc(var(--u) * 11);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.message[data-estado="apagada"] {
+  background: var(--apagado);
+}
+
+.next {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--u) * 3);
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 3);
+  color: var(--papel);
+}
+/* Na chamada a placa vira preta: a linha separa a placa das próximas. */
+.screen[data-estado="chamando"] .next {
+  box-shadow: 0 calc(var(--u) * -0.4) 0 var(--placa);
+}
+.next h2 {
+  font-size: calc(var(--u) * 3.2);
+  line-height: 1.1;
+}
+.next h2 + p {
+  font-size: calc(var(--u) * 2.6);
+  line-height: 1.3;
+  color: var(--texto-2-claro);
+}
+/* Sem conexão, a fila também fica apagada: pode já ter andado. */
+.screen[data-estado="apagada"] .strip li {
+  background: #a9a9a4;
+}
+/* Fila vazia e balcão livre: a placa toma a tela toda. */
+.screen[data-vazia="true"] {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.strip {
+  --furo: calc(var(--u) * 0.8);
+  overflow: hidden;
+}
+.strip li {
+  flex: 0 0 20%;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--u) * 2.6) 0;
+}
+.strip li span {
+  font-size: calc(var(--u) * 13.4 / (0.75 + (var(--n) - 1) * 0.65));
+}
+.advance {
+  animation: advanceX 700ms var(--sai);
+}
+@keyframes advanceX {
+  from {
+    transform: translateX(20%);
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .screen {
+    --u: min(1.7vw, 1vh);
+    grid-template-rows: auto minmax(0, 0.62fr) minmax(0, 1fr);
+  }
+  .screen[data-vazia="true"] {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  /* Duas linhas sempre reservadas: a placa não se mexe quando chama. */
+  .head {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.2em;
+    min-height: calc(var(--u) * 13);
+    padding: calc(var(--u) * 3) calc(var(--u) * 3) 0;
+  }
+  .head[data-estado="apagada"] {
+    padding-bottom: calc(var(--u) * 2);
+  }
+  .lostNote {
+    padding-left: 3.35em;
+  }
+  .message p {
+    font-size: calc(var(--u) * 9);
+  }
+  .next {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: calc(var(--u) * 2);
+    padding: calc(var(--u) * 3);
+  }
+  .heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .strip {
+    flex-direction: column;
+    height: 100%;
+  }
+  .strip li {
+    flex-basis: 20%;
+    padding: 0;
+  }
+  .strip li span {
+    font-size: calc(var(--u) * 9);
+  }
+  /* o picote acompanha a tira em pé */
+  .strip li + li {
+    border-left-width: 0 !important;
+    border-top-width: 2px;
+  }
+  .strip li + li::before,
+  .strip li + li::after {
+    top: calc(var(--furo) * -1 - 1px) !important;
+    bottom: auto !important;
+    left: calc(var(--furo) * -1) !important;
+  }
+  .strip li + li::after {
+    left: auto !important;
+    right: calc(var(--furo) * -1);
+  }
+  @keyframes advanceY {
+    from {
+      transform: translateY(20%);
+    }
+  }
+  .advance {
+    animation-name: advanceY;
+  }
+}
