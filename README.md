@@ -8,17 +8,17 @@ O Fila-Pro é uma aplicação web que permite aos usuários gerenciar filas de a
 
 ## Previews
 
-### Landing Page
+### Página inicial
 
-![Landing Page](previews/landing-page.png)
+![Página inicial, com a mesma fila em um restaurante, uma clínica e uma oficina](previews/landing-page.png)
 
-### Dashboard Administrativo
+### Painel do atendente
 
-![Dashboard](previews/dashboard.png)
+![Painel do atendente, com a senha atual, o botão que chama a próxima e a fila de espera](previews/dashboard.png)
 
-### Painel Público
+### Tela pública
 
-![Painel Público](previews/public-panel.png)
+![Tela pública chamando a senha A043](previews/public-panel.png)
 
 ## ✨ Funcionalidades
 
