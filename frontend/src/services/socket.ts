@@ -4,6 +4,8 @@ import { API_CONFIG } from "@/lib/config";
 
 type QueueUpdateCallback = (data: QueueState) => void;
 
+export type ConnectionStatus = "online" | "reconnecting" | "offline";
+
 export class WebSocketService {
   private socket: Socket | null = null;
   private reconnectAttempts = 0;
@@ -61,6 +63,22 @@ export class WebSocketService {
       this.socket.disconnect();
       this.socket = null;
     }
+  }
+
+  /* Avisa quando a conexão cai, volta ou é abandonada. Chamar logo após connect(). */
+  onConnectionChange(callback: (status: ConnectionStatus) => void): void {
+    const socket = this.socket;
+    if (!socket) return;
+
+    socket.on("connect", () => callback("online"));
+    socket.on("disconnect", (reason) => {
+      if (reason === "io client disconnect") return;
+      callback(socket.active ? "reconnecting" : "offline");
+    });
+    socket.on("connect_error", () =>
+      callback(socket.active ? "reconnecting" : "offline"),
+    );
+    socket.io.on("reconnect_failed", () => callback("offline"));
   }
 
   onQueueUpdate(callback: QueueUpdateCallback): void {
