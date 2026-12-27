@@ -1,299 +1,214 @@
-.first {
+.intro {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  height: 100svh;
-  min-height: 40rem;
-  max-height: 72rem;
-}
-.sign {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  background: var(--placa);
-}
-.sign[data-estado="chamando"] {
-  background: var(--tinta);
-  color: var(--placa);
-  border-top: 2px solid var(--placa);
-}
-.sign > p {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--e-2);
-  padding: var(--e-3) var(--margem) 0;
-  font-size: clamp(1.25rem, 2.2vw, 2rem);
-  font-weight: 800;
-  line-height: 1.1;
-}
-.offer {
-  --foco: var(--placa);
-  display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   align-items: end;
   gap: var(--e-3) var(--e-5);
-  padding: var(--e-4) var(--margem);
-  background: var(--tinta);
-  color: var(--papel);
+  padding: clamp(2rem, 4.5vh, 3.5rem) var(--margem);
 }
-.offer h1 {
-  font-size: var(--t-abertura);
-  font-weight: 900;
-  line-height: 1.02;
-}
-.offer h1 span {
-  display: block;
-}
-.offer p {
-  max-width: 34rem;
-  font-size: var(--t-guia);
-  line-height: 1.4;
-}
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.75rem;
-  margin-top: 1.25rem;
-}
-
-.path {
-  padding: var(--e-6) var(--margem);
-}
-.path h2,
-.places h2,
-.facts h2 {
-  font-size: var(--t-secao);
-  font-weight: 900;
-}
-.path > ol {
-  display: grid;
-  grid-template-columns: 3fr 4fr 6fr;
-  gap: var(--e-4);
-  margin-top: var(--e-4);
-}
-.path > ol > li {
-  display: grid;
-  grid-template-rows: 22rem auto;
-  gap: var(--e-3);
-}
-.path h3 {
-  font-size: 1.625rem;
-}
-.path > ol > li p {
-  margin-top: 0.375rem;
-  max-width: 28rem;
-  color: var(--texto-2);
-}
-/* Os números se medem pelo quadro, não pela janela: não encostam na borda em tela nenhuma. */
-.single,
-.line,
-.screen {
-  container-type: inline-size;
-}
-.single,
-.line {
-  --furo: 0.5rem;
-  display: grid;
-  background: var(--tinta);
-  overflow: hidden;
-}
-.single > div {
-  position: relative;
-  align-self: start;
-  display: grid;
-  place-items: center;
-  margin: 0 12%;
-  padding: 5rem 0 4.5rem;
-  background: var(--papel);
-}
-.single span {
-  font-size: min(21cqi, 6rem);
-}
-.line ol {
-  display: flex;
-  margin: 0 14%;
-}
-.line li {
-  flex: 1;
-  display: grid;
-  place-items: center;
-}
-.line span {
-  font-size: min(16cqi, 3.25rem);
-}
-.line li:not(:nth-child(2)) span {
-  color: #76746b;
-}
-.screen {
-  --folga: 1.25rem;
-  --alto: 96cqh;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  background: var(--tinta);
-  color: var(--placa);
-}
-.path .screen > p {
-  display: flex;
-  max-width: none;
-  margin: 0;
-  color: var(--placa);
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.25rem 0;
-  font-size: clamp(1rem, 4cqi, 1.375rem);
-  font-weight: 800;
-  line-height: 1.1;
-}
-.screen ol {
-  display: flex;
-  padding: 1.25rem;
-  border-top: 3px solid var(--placa);
-}
-.screen li {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  padding: 1.1rem 0;
-}
-.screen li span {
-  font-size: min(5.2cqi, 2.5rem);
-}
-/* Quadro estreito: três bilhetes legíveis em vez de cinco espremidos. */
-@container (max-width: 520px) {
-  .screen li:nth-child(n + 4),
-  .path .screen > p span + span {
-    display: none;
-  }
-  .screen li span {
-    font-size: 8.2cqi;
-  }
-}
-
-/* Diretório: como a placa de andares de um prédio. */
-.places {
-  padding: var(--e-6) var(--margem);
-  background: var(--placa);
-}
-.places dl {
-  margin-top: var(--e-4);
-  border-top: 4px solid var(--tinta);
-}
-.places dl > div {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  align-items: baseline;
-  gap: var(--e-2);
-  padding: 1.1rem 0 0.7rem;
-  border-bottom: 4px solid var(--tinta);
-}
-.places dt {
-  font-size: clamp(1.75rem, 4.4vw, 4rem);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: -0.025em;
-}
-.places dd {
-  font-size: clamp(1.0625rem, 1.8vw, 1.625rem);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-  gap: var(--e-5);
-  padding: var(--e-6) var(--margem);
-}
-.facts dl {
-  display: grid;
-  gap: var(--e-4);
-}
-.facts dt {
-  font-size: 1.625rem;
-  font-weight: 800;
-  line-height: 1.15;
-}
-.facts dd {
-  margin-top: 0.375rem;
-  max-width: 38rem;
-  color: var(--texto-2);
-}
-
-.end {
-  --foco: var(--placa);
-  display: grid;
-  gap: var(--e-5);
-  padding: var(--e-6) var(--margem) var(--e-3);
-  background: var(--tinta);
-  color: var(--papel);
-}
-.end h2 {
-  max-width: 14ch;
-  font-size: clamp(2.75rem, 7vw, 6.5rem);
+.intro h1 {
+  max-width: 13em;
+  font-size: clamp(2.375rem, 0.9rem + 4.7vw, 5.5rem);
   font-weight: 900;
   line-height: 0.98;
   letter-spacing: -0.03em;
 }
-.start {
+.intro p {
+  max-width: 30rem;
+  margin-bottom: 1.25rem;
+  font-size: var(--t-guia);
+  line-height: 1.4;
+}
+
+/* O prédio: uma laje preta, três lugares. O chão emenda na seção de baixo. */
+.building {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(10px, 1.1vw, 20px);
+  background: var(--tinta);
+}
+.building section {
+  display: flex;
+  flex-direction: column;
+  background: var(--placa);
+}
+.building section:nth-child(2) {
+  background: var(--papel);
+}
+.building h2 {
+  padding: 0.7em var(--margem) 0.4em;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: clamp(1.25rem, 2.1vw, 2.25rem);
+  font-weight: 900;
+}
+.building section + section h2 {
+  padding-left: 1.5rem;
+}
+.building svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.uses {
+  padding: var(--e-5) var(--margem);
+  background: var(--tinta);
+  color: var(--papel);
+}
+.uses h2,
+.desk h2,
+.screens h2 {
+  font-size: var(--t-secao);
+  font-weight: 900;
+}
+.uses table {
+  width: 100%;
+  margin-top: var(--e-4);
+  border-collapse: collapse;
+  text-align: left;
+}
+.uses thead th {
+  padding-bottom: 0.75rem;
+  color: var(--texto-2-claro);
+  font-weight: 600;
+}
+.uses tbody tr {
+  border-top: 2px solid #55534c;
+}
+.uses tbody th {
+  width: 36%;
+  padding: 1.1rem 1rem 0.7rem 0;
+  color: var(--placa);
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.uses td {
+  width: 32%;
+  padding: 1.1rem 1rem 0.7rem 0;
+  font-size: var(--t-guia);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--e-5);
+  padding: var(--e-6) 0 var(--e-6) var(--margem);
+}
+.desk p,
+.about p {
+  margin-top: var(--e-2);
+  max-width: 32rem;
+  font-size: var(--t-guia);
+  line-height: 1.45;
+}
+/* encosta na borda direita da página */
+.framed {
+  border: 10px solid var(--tinta);
+  border-right: 0;
+}
+
+.screens {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+  gap: var(--e-4);
+  padding: var(--e-6) var(--margem);
+  background: var(--placa);
+}
+.wide > div,
+.tall > div {
+  border: 10px solid var(--tinta);
+}
+.tall {
+  grid-row: span 2;
+}
+.about {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--e-4);
+}
+.about h2 {
+  grid-column: 1 / -1;
+}
+
+.end {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
   gap: var(--e-4);
+  padding: var(--e-6) var(--margem) var(--e-5);
+  background: var(--tinta);
+  color: var(--papel);
+  --foco: var(--placa);
 }
-.end nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 2rem;
-}
-.end nav > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.75rem;
-}
-
-/* Empilhado e largo: a tela precisa de altura para o número respirar. */
-@media (min-width: 561px) and (max-width: 860px) {
-  .path > ol > li:last-child {
-    grid-template-rows: 21rem auto;
-  }
+.end h2 {
+  max-width: 12em;
+  font-size: clamp(2.375rem, 0.9rem + 4.2vw, 5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.025em;
 }
 
 @media (max-width: 860px) {
-  .first {
-    height: auto;
-    min-height: 0;
-    max-height: none;
-    grid-template-rows: auto 17rem auto;
-  }
-  .offer,
-  .facts {
+  .intro,
+  .desk,
+  .screens {
     grid-template-columns: minmax(0, 1fr);
   }
-  .offer {
-    padding: 1.75rem var(--margem) var(--e-4);
+  .uses,
+  .desk,
+  .screens,
+  .end {
+    padding-block: var(--e-5);
   }
-  .facts {
+  .desk {
     gap: var(--e-4);
   }
-  .path,
-  .places,
-  .facts,
-  .end {
-    padding-top: var(--e-5);
-    padding-bottom: var(--e-5);
+  .tall {
+    grid-row: auto;
+    width: 62%;
+    margin-left: auto;
   }
-  .end {
-    padding-bottom: var(--e-3);
-  }
-  .path > ol {
+  .about {
+    order: -1;
     grid-template-columns: minmax(0, 1fr);
   }
-  .path > ol > li {
-    grid-template-rows: 15rem auto;
+  .uses thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  .hideSmall {
-    display: none !important;
+  .uses tbody tr,
+  .uses tbody th,
+  .uses td {
+    display: block;
+    width: auto;
+  }
+  .uses tbody tr {
+    padding: 1.1rem 0;
+  }
+  .uses tbody th,
+  .uses td {
+    padding: 0.2rem 0;
+  }
+  .uses td::before {
+    content: attr(data-rotulo) " ";
+    color: var(--texto-2-claro);
+    font-weight: 400;
+  }
+}
+@media (max-width: 560px) {
+  .building {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .building section + section h2 {
+    padding-left: var(--margem);
   }
 }
