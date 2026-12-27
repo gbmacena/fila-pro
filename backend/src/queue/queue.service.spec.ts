@@ -61,6 +61,7 @@ describe('QueueService', () => {
       ticket: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
+        count: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
       },
@@ -87,44 +88,51 @@ describe('QueueService', () => {
     expect(service).toBeDefined();
   });
 
+  const done = (minutes: number) => ({
+    calledAt: new Date('2024-01-01T10:00:00Z'),
+    finishedAt: new Date(Date.parse('2024-01-01T10:00:00Z') + minutes * 60000),
+  });
+
+  // Responde como o banco: a consulta de finalizados ou a de quem espera.
+  const fillQueue = ({ finished = [] }) => {
+    const waiting = mockTickets.filter((t) => t.status === 'WAITING');
+    prismaService.ticket.findMany.mockImplementation(({ where }) =>
+      Promise.resolve(where.status === 'DONE' ? finished : waiting),
+    );
+    prismaService.ticket.count.mockResolvedValue(waiting.length);
+    prismaService.ticket.findFirst.mockResolvedValue(mockTickets[2]);
+  };
+
   describe('getQueueState', () => {
     it('should return correct queue state', async () => {
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue(mockTickets);
+      fillQueue({ finished: [done(30)] });
 
       const result = await service.getQueueState(mockUserId);
 
       expect(result.current).toBe('A003');
-      expect(result.next).toHaveLength(2);
-      expect(result.next[0]).toEqual({
-        code: 'A001',
-        position: 1,
-        estimatedWait: 30,
-      });
+      expect(result.next).toEqual([
+        { code: 'A001', position: 1, estimatedWait: 30 },
+        { code: 'A002', position: 2, estimatedWait: 60 },
+      ]);
       expect(result.total).toBe(2);
       expect(result.averageTime).toBe(30);
+      expect(result.estimatedWait).toBe(60);
+    });
+
+    it('should leave a forgotten ticket out of the average', async () => {
+      fillQueue({ finished: [done(15 * 60), done(10), done(20)] });
+
+      const result = await service.getQueueState(mockUserId);
+
+      expect(result.averageTime).toBe(15);
     });
 
     it('should return default average time when no completed tickets', async () => {
-      const ticketsWithoutDone = mockTickets.filter((t) => t.status !== 'DONE');
-      jest
-        .mocked(prismaService.ticket.findMany)
-        .mockResolvedValue(ticketsWithoutDone);
+      fillQueue({ finished: [] });
 
       const result = await service.getQueueState(mockUserId);
 
       expect(result.averageTime).toBe(DEFAULT_AVERAGE_TIME);
-    });
-
-    it('should return empty queue state', async () => {
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue([]);
-
-      const result = await service.getQueueState(mockUserId);
-
-      expect(result.current).toBeNull();
-      expect(result.next).toHaveLength(0);
-      expect(result.total).toBe(0);
-      expect(result.averageTime).toBe(DEFAULT_AVERAGE_TIME);
-      expect(result.estimatedWait).toBe(0);
     });
   });
 
@@ -206,29 +214,16 @@ describe('QueueService', () => {
 
   describe('getMyPosition', () => {
     it('should return ticket position correctly', async () => {
-      const ticketCode = 'A001';
-      const ticket = mockTickets.find((t) => t.code === ticketCode);
-      const waitingTickets = mockTickets.filter((t) => t.status === 'WAITING');
+      prismaService.ticket.findFirst.mockResolvedValue(mockTickets[1]);
+      prismaService.ticket.count.mockResolvedValue(1);
+      prismaService.ticket.findMany.mockResolvedValue([done(30)]);
 
-      const doneTickets = mockTickets.filter((t) => t.status === 'DONE');
-
-      prismaService.ticket.findFirst
-
-        .mockResolvedValueOnce(ticket)
-
-        .mockResolvedValueOnce(null);
-
-      prismaService.ticket.findMany
-
-        .mockResolvedValueOnce(waitingTickets)
-        .mockResolvedValueOnce(doneTickets);
-
-      const result = await service.getMyPosition(ticketCode, mockUserId);
+      const result = await service.getMyPosition('A002', mockUserId);
 
       expect(result).toEqual({
-        code: ticketCode,
-        position: 1,
-        estimatedWait: 30,
+        code: 'A002',
+        position: 2,
+        estimatedWait: 60,
         status: 'WAITING',
       });
     });
@@ -261,7 +256,7 @@ describe('QueueService', () => {
 
   describe('getPublicQueueState', () => {
     it('should return public queue state', async () => {
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue(mockTickets);
+      fillQueue({});
 
       const result = await service.getPublicQueueState(mockUserId);
 

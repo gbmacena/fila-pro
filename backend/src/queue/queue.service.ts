@@ -1,7 +1,11 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { IQueueService } from '../common/interfaces/services.interface';
-import { DEFAULT_AVERAGE_TIME } from '../common/constants/app.constants';
+import {
+  AVERAGE_TIME_SAMPLE,
+  DEFAULT_AVERAGE_TIME,
+  MAX_SERVICE_MINUTES,
+} from '../common/constants/app.constants';
 import {
   NoTicketsInQueueException,
   TicketAlreadyCalledException,
@@ -21,25 +25,24 @@ export class QueueService implements IQueueService {
   }
 
   private async getQueueStateInternal(userId: string, nextLimit: number) {
-    const tickets = await this.prisma.ticket.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    const waiting = tickets.filter((t) => t.status === 'WAITING');
-    const calling = tickets.find((t) => t.status === 'CALLING');
-    const done = tickets.filter((t) => t.status === 'DONE');
-
-    const averageTime = this.calculateAverageTime(done);
+    const [waiting, total, calling, averageTime] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: { status: 'WAITING', userId },
+        orderBy: { createdAt: 'asc' },
+        take: nextLimit,
+      }),
+      this.prisma.ticket.count({ where: { status: 'WAITING', userId } }),
+      this.prisma.ticket.findFirst({ where: { status: 'CALLING', userId } }),
+      this.getAverageTime(userId),
+    ]);
 
     const current = calling?.code || null;
-    const next = waiting.slice(0, nextLimit).map((t, index) => ({
+    const next = waiting.map((t, index) => ({
       code: t.code,
       position: index + 1,
       estimatedWait: (index + 1) * averageTime,
     }));
-    const total = waiting.length;
-    const estimatedWait = total > 0 ? total * averageTime : 0;
+    const estimatedWait = total * averageTime;
 
     return {
       current,
@@ -119,18 +122,16 @@ export class QueueService implements IQueueService {
       return { message: 'Sua vez! Dirija-se ao balcão' };
     }
 
-    const waitingTickets = await this.prisma.ticket.findMany({
-      where: { status: 'WAITING', userId },
-      orderBy: { createdAt: 'asc' },
+    const ahead = await this.prisma.ticket.count({
+      where: {
+        status: 'WAITING',
+        userId,
+        createdAt: { lt: ticket.createdAt },
+      },
     });
+    const position = ahead + 1;
 
-    const position = waitingTickets.findIndex((t) => t.code === ticketCode) + 1;
-
-    const doneTickets = await this.prisma.ticket.findMany({
-      where: { status: 'DONE', userId },
-    });
-
-    const averageTime = this.calculateAverageTime(doneTickets);
+    const averageTime = await this.getAverageTime(userId);
     const estimatedWait = position * averageTime;
 
     return {
@@ -141,22 +142,22 @@ export class QueueService implements IQueueService {
     };
   }
 
-  private calculateAverageTime(
-    doneTickets: { calledAt: Date | null; finishedAt: Date | null }[],
-  ): number {
-    if (doneTickets.length === 0) return DEFAULT_AVERAGE_TIME;
+  private async getAverageTime(userId: string): Promise<number> {
+    const lastDone = await this.prisma.ticket.findMany({
+      where: { status: 'DONE', userId, finishedAt: { not: null } },
+      orderBy: { finishedAt: 'desc' },
+      take: AVERAGE_TIME_SAMPLE,
+      select: { calledAt: true, finishedAt: true },
+    });
 
-    const totalTime = doneTickets.reduce((sum, ticket) => {
-      if (ticket.calledAt && ticket.finishedAt) {
-        return (
-          sum +
-          (ticket.finishedAt.getTime() - ticket.calledAt.getTime()) / 60000
-        );
-      }
-      return sum;
-    }, 0);
+    const minutes = lastDone
+      .filter((t) => t.calledAt && t.finishedAt)
+      .map((t) => (t.finishedAt!.getTime() - t.calledAt!.getTime()) / 60000)
+      .filter((time) => time <= MAX_SERVICE_MINUTES);
 
-    const averageTime = Math.round(totalTime / doneTickets.length);
-    return Math.max(averageTime, 1);
+    if (minutes.length === 0) return DEFAULT_AVERAGE_TIME;
+
+    const sum = minutes.reduce((total, time) => total + time, 0);
+    return Math.max(Math.round(sum / minutes.length), 1);
   }
 }

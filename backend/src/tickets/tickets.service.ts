@@ -11,18 +11,15 @@ export class TicketsService implements ITicketsService {
   constructor(private prisma: PrismaService) {}
 
   async createTicket(userId: string) {
-    const allCodes = await this.prisma.ticket.findMany({
+    const last = await this.prisma.ticket.findFirst({
       where: { userId },
+      orderBy: { createdAt: 'desc' },
       select: { code: true },
     });
 
-    let maxNum = 0;
-    for (const ticket of allCodes) {
-      const num = parseInt(ticket.code.slice(1));
-      if (!isNaN(num) && num > maxNum) maxNum = num;
-    }
+    const lastNum = last ? parseInt(last.code.slice(1)) : 0;
 
-    let nextCode = `${TICKET_CODE_PREFIX}${(maxNum + 1)
+    let nextCode = `${TICKET_CODE_PREFIX}${(lastNum + 1)
       .toString()
       .padStart(TICKET_CODE_LENGTH, '0')}`;
 

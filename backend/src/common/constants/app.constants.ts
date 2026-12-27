@@ -9,6 +9,9 @@ export const TICKET_CODE_PREFIX = 'A';
 export const TICKET_CODE_LENGTH = 3;
 
 export const DEFAULT_AVERAGE_TIME = 3;
+export const AVERAGE_TIME_SAMPLE = 20;
+// Atendimento acima disso é senha esquecida aberta e não entra na média.
+export const MAX_SERVICE_MINUTES = 120;
 
 export enum TicketStatus {
   WAITING = 'WAITING',
