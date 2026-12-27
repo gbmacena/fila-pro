@@ -66,6 +66,26 @@ describe('FilaPro API (e2e)', () => {
     });
   });
 
+  describe('User mistakes', () => {
+    it('invalid email is a 400 with a readable message', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/register')
+        .send({ username: 'ana', email: 'x@y', password: 'password123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toEqual(['Informe um e-mail válido.']);
+    });
+
+    it('short password on login is just a wrong password', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ username: 'ana', password: '123' });
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe('Credenciais inválidas');
+    });
+  });
+
   describe('Queue', () => {
     let token: string;
     let userId: string;
