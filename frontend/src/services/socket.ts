@@ -99,16 +99,6 @@ export class WebSocketService {
     this.socket.on("publicQueueUpdate", callback);
   }
 
-  offQueueUpdate(callback?: QueueUpdateCallback): void {
-    if (!this.socket) return;
-
-    if (callback) {
-      this.socket.off("queue_update", callback);
-    } else {
-      this.socket.off("queue_update");
-    }
-  }
-
   isConnected(): boolean {
     return this.socket?.connected ?? false;
   }
