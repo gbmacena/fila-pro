@@ -51,6 +51,9 @@ export const useQueueState = (
   const tokenRef = useRef(token);
   tokenRef.current = token;
 
+  // Aviso de uma ação recusada fica na tela até a próxima ação.
+  const actionFailed = useRef(false);
+
   const handleError = useCallback(
     (error: Error) => {
       setError(error.message);
@@ -63,6 +66,7 @@ export const useQueueState = (
     try {
       setIsLoading(true);
       setError(null);
+      actionFailed.current = false;
 
       const authToken =
         tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
@@ -102,7 +106,7 @@ export const useQueueState = (
       webSocketService.onQueueUpdate((data: QueueState) => {
         setQueueState({ ...initialQueueState, ...data });
         setHasData(true);
-        setError(null);
+        if (!actionFailed.current) setError(null);
       });
 
       await connected;
@@ -120,6 +124,7 @@ export const useQueueState = (
   const callNext = useCallback(async () => {
     try {
       setError(null);
+      actionFailed.current = false;
       const authToken =
         tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
       if (!authToken) {
@@ -128,6 +133,7 @@ export const useQueueState = (
 
       await queueService.callNext(authToken);
     } catch (error) {
+      actionFailed.current = true;
       handleError(error as Error);
       throw error;
     }
@@ -136,6 +142,7 @@ export const useQueueState = (
   const finish = useCallback(async () => {
     try {
       setError(null);
+      actionFailed.current = false;
       const authToken =
         tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
       if (!authToken) {
@@ -144,6 +151,7 @@ export const useQueueState = (
 
       await queueService.finish(authToken);
     } catch (error) {
+      actionFailed.current = true;
       handleError(error as Error);
       throw error;
     }

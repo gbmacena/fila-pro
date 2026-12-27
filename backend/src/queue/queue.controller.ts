@@ -75,6 +75,7 @@ export class QueueController {
     description: 'Próxima senha chamada com sucesso',
   })
   @ApiResponse({ status: 401, description: 'Não autorizado' })
+  @ApiResponse({ status: 409, description: 'Outro atendente já chamou' })
   async callNext(@UserId() userId: string) {
     const result = await this.queueService.callNext(userId);
     await this.gateway.emitQueueUpdate(userId);

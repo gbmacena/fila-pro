@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ITicketsService } from '../common/interfaces/services.interface';
+import { queueDay } from '../common/queue-day';
 import {
   TICKET_CODE_PREFIX,
   TICKET_CODE_LENGTH,
@@ -11,18 +12,17 @@ export class TicketsService implements ITicketsService {
   constructor(private prisma: PrismaService) {}
 
   async createTicket(userId: string) {
-    const allCodes = await this.prisma.ticket.findMany({
-      where: { userId },
+    const day = queueDay();
+
+    const last = await this.prisma.ticket.findFirst({
+      where: { userId, day },
+      orderBy: { createdAt: 'desc' },
       select: { code: true },
     });
 
-    let maxNum = 0;
-    for (const ticket of allCodes) {
-      const num = parseInt(ticket.code.slice(1));
-      if (!isNaN(num) && num > maxNum) maxNum = num;
-    }
+    const lastNum = last ? parseInt(last.code.slice(1)) : 0;
 
-    let nextCode = `${TICKET_CODE_PREFIX}${(maxNum + 1)
+    let nextCode = `${TICKET_CODE_PREFIX}${(lastNum + 1)
       .toString()
       .padStart(TICKET_CODE_LENGTH, '0')}`;
 
@@ -31,6 +31,7 @@ export class TicketsService implements ITicketsService {
         const ticket = await this.prisma.ticket.create({
           data: {
             code: nextCode,
+            day,
             userId,
           },
         });
@@ -51,7 +52,7 @@ export class TicketsService implements ITicketsService {
 
   getWaitingTickets(userId: string) {
     return this.prisma.ticket.findMany({
-      where: { status: 'WAITING', userId },
+      where: { status: 'WAITING', userId, day: queueDay() },
       orderBy: { createdAt: 'asc' },
     });
   }

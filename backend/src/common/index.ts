@@ -9,6 +9,5 @@ export * from './constants/app.constants';
 export * from './decorators/user-id.decorator';
 
 export * from './interceptors/response.interceptor';
-export * from './interceptors/error.interceptor';
 
 export * from './common.module';

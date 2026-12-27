@@ -2,6 +2,7 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { TicketsService } from './tickets.service';
+import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('TicketsService', () => {
@@ -49,66 +50,26 @@ describe('TicketsService', () => {
 
   describe('createTicket', () => {
     it('should create first ticket with code A001', async () => {
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue([]);
-      jest.mocked(prismaService.ticket.create).mockResolvedValue(mockTicket);
+      prismaService.ticket.findFirst.mockResolvedValue(null);
+      prismaService.ticket.create.mockResolvedValue(mockTicket);
 
-      const result = await service.createTicket(mockUserId);
-
-      expect(result).toEqual(mockTicket);
-      expect(prismaService.ticket.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUserId },
-        select: { code: true },
-      });
+      await expect(service.createTicket(mockUserId)).resolves.toEqual(
+        mockTicket,
+      );
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: {
-          code: 'A001',
-          userId: mockUserId,
-        },
+        data: { code: 'A001', day: queueDay(), userId: mockUserId },
       });
     });
 
-    it('should create ticket with next sequential code', async () => {
-      const existingTickets = [
-        { code: 'A001' },
-        { code: 'A002' },
-        { code: 'A005' },
-      ];
-      jest
-        .mocked(prismaService.ticket.findMany)
-        .mockResolvedValue(existingTickets);
-      jest.mocked(prismaService.ticket.create).mockResolvedValue({
-        ...mockTicket,
-        code: 'A006',
-      });
+    it('should continue from the last ticket, past A999', async () => {
+      prismaService.ticket.findFirst.mockResolvedValue({ code: 'A999' });
+      prismaService.ticket.create.mockResolvedValue(mockTicket);
 
-      const result = await service.createTicket(mockUserId);
+      await service.createTicket(mockUserId);
 
-      expect(result.code).toBe('A006');
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: {
-          code: 'A006',
-          userId: mockUserId,
-        },
+        data: { code: 'A1000', day: queueDay(), userId: mockUserId },
       });
-    });
-
-    it('should handle tickets with non-numeric codes', async () => {
-      const existingTickets = [
-        { code: 'A001' },
-        { code: 'INVALID' },
-        { code: 'A003' },
-      ];
-      jest
-        .mocked(prismaService.ticket.findMany)
-        .mockResolvedValue(existingTickets);
-      jest.mocked(prismaService.ticket.create).mockResolvedValue({
-        ...mockTicket,
-        code: 'A004',
-      });
-
-      const result = await service.createTicket(mockUserId);
-
-      expect(result.code).toBe('A004');
     });
   });
 
@@ -125,6 +86,7 @@ describe('TicketsService', () => {
         where: {
           userId: mockUserId,
           status: 'WAITING',
+          day: queueDay(),
         },
         orderBy: { createdAt: 'asc' },
       });

@@ -7,15 +7,14 @@ export class RegisterDto {
     example: 'joao_silva',
   })
   @IsString()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Informe o usuário.' })
   username: string;
 
   @ApiProperty({
     description: 'Email do usuário',
     example: 'joao.silva@email.com',
   })
-  @IsEmail()
-  @IsNotEmpty()
+  @IsEmail({}, { message: 'Informe um e-mail válido.' })
   email: string;
 
   @ApiProperty({
@@ -24,7 +23,9 @@ export class RegisterDto {
     minLength: 6,
   })
   @IsString()
-  @MinLength(6)
+  @MinLength(6, {
+    message: 'A senha da conta precisa de pelo menos 6 caracteres.',
+  })
   password: string;
 }
 
@@ -40,10 +41,9 @@ export class LoginDto {
   @ApiProperty({
     description: 'Senha do usuário',
     example: 'senha123',
-    minLength: 6,
   })
   @IsString()
-  @MinLength(6)
+  @IsNotEmpty()
   password: string;
 }
 
