@@ -17,7 +17,8 @@ describe('FilaPro API (e2e)', () => {
     app = moduleFixture.createNestApplication();
     prisma = app.get(PrismaService);
 
-    await app.init();
+    // Porta aberta de verdade: os testes de concorrência mandam pedidos juntos.
+    await app.listen(0);
   });
 
   beforeEach(async () => {
@@ -136,6 +137,33 @@ describe('FilaPro API (e2e)', () => {
       expect(await prisma.ticket.count({ where: { status: 'CALLING' } })).toBe(
         1,
       );
+    });
+
+    it('numbering restarts each day and yesterday stays out of the queue', async () => {
+      await prisma.ticket.createMany({
+        data: [
+          { code: 'A001', day: '2020-01-01', userId, status: 'CALLING' },
+          { code: 'A002', day: '2020-01-01', userId, status: 'WAITING' },
+        ],
+      });
+
+      const created = await Promise.all(
+        Array.from({ length: 15 }, () =>
+          request(app.getHttpServer())
+            .post('/tickets')
+            .set('Authorization', `Bearer ${token}`),
+        ),
+      );
+      const codes = created.map((res) => res.body.data.code).sort();
+      expect(codes[0]).toBe('A001');
+      expect(codes[14]).toBe('A015');
+      expect(new Set(codes).size).toBe(15);
+
+      const state = await request(app.getHttpServer()).get(
+        `/queue/public-state/${userId}`,
+      );
+      expect(state.body.data.current).toBeNull();
+      expect(state.body.data.total).toBe(15);
     });
 
     it('get public queue', async () => {

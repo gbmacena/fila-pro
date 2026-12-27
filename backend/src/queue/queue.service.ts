@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { IQueueService } from '../common/interfaces/services.interface';
+import { queueDay } from '../common/queue-day';
 import {
   AVERAGE_TIME_SAMPLE,
   DEFAULT_AVERAGE_TIME,
@@ -25,14 +26,17 @@ export class QueueService implements IQueueService {
   }
 
   private async getQueueStateInternal(userId: string, nextLimit: number) {
+    const day = queueDay();
     const [waiting, total, calling, averageTime] = await Promise.all([
       this.prisma.ticket.findMany({
-        where: { status: 'WAITING', userId },
+        where: { status: 'WAITING', userId, day },
         orderBy: { createdAt: 'asc' },
         take: nextLimit,
       }),
-      this.prisma.ticket.count({ where: { status: 'WAITING', userId } }),
-      this.prisma.ticket.findFirst({ where: { status: 'CALLING', userId } }),
+      this.prisma.ticket.count({ where: { status: 'WAITING', userId, day } }),
+      this.prisma.ticket.findFirst({
+        where: { status: 'CALLING', userId, day },
+      }),
       this.getAverageTime(userId),
     ]);
 
@@ -54,9 +58,10 @@ export class QueueService implements IQueueService {
   }
 
   async callNext(userId: string) {
+    const day = queueDay();
     await this.prisma.$transaction(async (tx) => {
       const nextTicket = await tx.ticket.findFirst({
-        where: { status: 'WAITING', userId },
+        where: { status: 'WAITING', userId, day },
         orderBy: { createdAt: 'asc' },
       });
 
@@ -75,7 +80,7 @@ export class QueueService implements IQueueService {
       }
 
       await tx.ticket.updateMany({
-        where: { status: 'CALLING', userId, id: { not: nextTicket.id } },
+        where: { status: 'CALLING', userId, day, id: { not: nextTicket.id } },
         data: { status: 'DONE', finishedAt: new Date() },
       });
     });
@@ -84,8 +89,9 @@ export class QueueService implements IQueueService {
   }
 
   async finish(userId: string) {
+    const day = queueDay();
     const calling = await this.prisma.ticket.findFirst({
-      where: { status: 'CALLING', userId },
+      where: { status: 'CALLING', userId, day },
     });
 
     if (!calling) {
@@ -103,10 +109,12 @@ export class QueueService implements IQueueService {
   }
 
   async getMyPosition(ticketCode: string, userId: string) {
+    const day = queueDay();
     const ticket = await this.prisma.ticket.findFirst({
       where: {
         code: ticketCode,
-        userId: userId,
+        userId,
+        day,
       },
     });
 
@@ -126,6 +134,7 @@ export class QueueService implements IQueueService {
       where: {
         status: 'WAITING',
         userId,
+        day,
         createdAt: { lt: ticket.createdAt },
       },
     });

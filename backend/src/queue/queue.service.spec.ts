@@ -2,6 +2,7 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { QueueService } from './queue.service';
+import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_AVERAGE_TIME } from '../common/constants/app.constants';
 import {
@@ -152,6 +153,7 @@ describe('QueueService', () => {
         where: {
           status: 'CALLING',
           userId: mockUserId,
+          day: queueDay(),
           id: { not: 'ticket-1' },
         },
         data: { status: 'DONE', finishedAt: expect.any(Date) },

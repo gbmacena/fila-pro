@@ -8,6 +8,8 @@ export const CORS_ORIGINS = process.env.CORS_ORIGINS
 export const TICKET_CODE_PREFIX = 'A';
 export const TICKET_CODE_LENGTH = 3;
 
+export const QUEUE_TIME_ZONE = 'America/Sao_Paulo';
+
 export const DEFAULT_AVERAGE_TIME = 3;
 export const AVERAGE_TIME_SAMPLE = 20;
 // Atendimento acima disso é senha esquecida aberta e não entra na média.

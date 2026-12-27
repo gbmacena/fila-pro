@@ -2,6 +2,7 @@
 
 import { Test, TestingModule } from '@nestjs/testing';
 import { TicketsService } from './tickets.service';
+import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('TicketsService', () => {
@@ -56,7 +57,7 @@ describe('TicketsService', () => {
         mockTicket,
       );
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A001', userId: mockUserId },
+        data: { code: 'A001', day: queueDay(), userId: mockUserId },
       });
     });
 
@@ -67,7 +68,7 @@ describe('TicketsService', () => {
       await service.createTicket(mockUserId);
 
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A1000', userId: mockUserId },
+        data: { code: 'A1000', day: queueDay(), userId: mockUserId },
       });
     });
   });
@@ -85,6 +86,7 @@ describe('TicketsService', () => {
         where: {
           userId: mockUserId,
           status: 'WAITING',
+          day: queueDay(),
         },
         orderBy: { createdAt: 'asc' },
       });
