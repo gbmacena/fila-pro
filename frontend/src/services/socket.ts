@@ -10,6 +10,7 @@ export class WebSocketService {
   private socket: Socket | null = null;
   private reconnectDelay = 1000;
   private maxReconnectDelay = 5000;
+  private refusedRetryDelay = 3000;
 
   connect(token?: string, userId?: string): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -38,6 +39,15 @@ export class WebSocketService {
 
         this.socket.on("disconnect", (reason) => {
           console.log("Desconectado do WebSocket:", reason);
+
+          // Quando é o servidor que encerra, o socket.io não tenta de novo.
+          // Na tela pública (sem token) ninguém está por perto para recarregar.
+          if (reason === "io server disconnect" && !token) {
+            const socket = this.socket;
+            setTimeout(() => {
+              if (socket && this.socket === socket) socket.connect();
+            }, this.refusedRetryDelay);
+          }
         });
 
         this.socket.on("connect_error", (error) => {

@@ -4,6 +4,7 @@
 /* FilaPro: placa amarela, tinta preta, bilhete branco. */
 :root {
   --placa: #ffcb05;
+  --placa-escura: #e0a800;
   --tinta: #000000;
   --papel: #ffffff;
   --apagado: #d6d6d2;
@@ -189,7 +190,7 @@
   .placa .num {
     font-size: min(
       calc((100cqw - 2 * var(--folga, var(--margem))) / (0.73 + (var(--n, 4) - 1) * 0.65)),
-      128cqh
+      var(--alto, 128cqh)
     );
   }
   .placa[data-estado="chamando"] {

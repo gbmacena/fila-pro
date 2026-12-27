@@ -13,7 +13,7 @@ const buttonVariants = cva(
           "bg-[var(--tinta)] text-[var(--papel)] hover:bg-[#33322f] active:bg-[#4a4944] disabled:border-[#6b6a64] disabled:bg-[#6b6a64] aria-disabled:border-[#6b6a64] aria-disabled:bg-[#6b6a64]",
         sign: "border-[var(--placa)] bg-[var(--placa)] text-[var(--tinta)] hover:border-[var(--papel)] hover:bg-[var(--papel)] active:bg-[var(--apagado)]",
         ticket:
-          "bg-[var(--placa)] text-[var(--tinta)] hover:bg-[var(--tinta)] hover:text-[var(--placa)] disabled:border-[#6b6a64] disabled:bg-[var(--apagado)] disabled:text-[#55534c]",
+          "bg-[var(--placa)] text-[var(--tinta)] hover:bg-[var(--placa-escura)] active:bg-[var(--placa-escura)] disabled:border-[#6b6a64] disabled:bg-[var(--apagado)] disabled:text-[#55534c]",
         outline:
           "bg-transparent text-current hover:bg-[var(--tinta)] hover:text-[var(--papel)] disabled:border-[#6b6a64] disabled:bg-transparent disabled:text-[#6b6a64]",
       },
