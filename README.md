@@ -24,9 +24,10 @@ O Fila-Pro é uma aplicação web que permite aos usuários gerenciar filas de a
 
 - **Autenticação JWT**: Sistema seguro de login e registro de usuários
 - **Gerenciamento de Filas**: Criação e controle de filas por usuário
-- **Tickets em Tempo Real**: Geração de códigos únicos e acompanhamento da posição na fila
+- **Tickets em Tempo Real**: Geração de códigos e acompanhamento da posição na fila. A numeração recomeça em A001 a cada dia, no horário de Brasília
 - **WebSocket Integration**: Atualizações em tempo real do status da fila
 - **Painel Público**: Visualização da fila sem necessidade de login
+- **Retirada de senha**: A página `/queue-entry` gera a senha em um aparelho que já entrou na conta
 - **Dashboard Administrativo**: Controle completo das operações da fila
 - **API RESTful**: Backend robusto com NestJS
 - **Interface Responsiva**: Frontend moderno com Next.js e Tailwind CSS
@@ -54,18 +55,17 @@ O Fila-Pro é uma aplicação web que permite aos usuários gerenciar filas de a
 - **Next.js 16**: Framework React com App Router
 - **TypeScript**: Tipagem estática
 - **Tailwind CSS**: Framework CSS utilitário
-- **React Hook Form + Zod**: Validação de formulários
 - **Context API**: Gerenciamento de estado global
 
 ### DevOps & Qualidade
 
 - **Jest**: Framework de testes
 - **ESLint**: Linting de código
-- **GitHub Actions**: CI/CD automatizado
+- **GitHub Actions**: Integração contínua
 
 ## 📋 Pré-requisitos
 
-- Node.js (versão 18 ou superior)
+- Node.js (versão 20.9 ou superior)
 - npm ou yarn
 - PostgreSQL (versão 13 ou superior)
 - Git
@@ -75,7 +75,7 @@ O Fila-Pro é uma aplicação web que permite aos usuários gerenciar filas de a
 ### 1. Clone o repositório
 
 ```bash
-git clone https://github.com/seu-usuario/fila-pro.git
+git clone https://github.com/gbmacena/fila-pro.git
 cd fila-pro
 ```
 
@@ -104,11 +104,10 @@ DATABASE_URL="postgresql://username:password@localhost:5432/fila_pro"
 JWT_SECRET="sua-chave-secreta-muito-segura-aqui"
 
 # CORS
-CORS_ORIGINS="http://localhost:3000,https://seu-dominio.com"
+CORS_ORIGINS="http://localhost:3000"
 
 # Application
 PORT=3001
-NODE_ENV=development
 ```
 
 #### Configuração do Banco de Dados
@@ -117,9 +116,11 @@ NODE_ENV=development
 # Execute as migrações do Prisma
 npx prisma migrate deploy
 
-# (Opcional) Gere o cliente Prisma
+# Gere o cliente Prisma
 npx prisma generate
 ```
+
+O servidor não aplica migrações sozinho ao subir. Em produção, rode `npx prisma migrate deploy` antes de iniciar cada versão nova.
 
 ### 3. Configuração do Frontend
 
@@ -134,11 +135,11 @@ npm install
 cp .env.example .env.local
 ```
 
-Configure o `.env.local`:
+O exemplo já aponta para a API local:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:3001
-NEXT_PUBLIC_WS_URL=ws://localhost:3001
+NEXT_PUBLIC_WS_URL=http://localhost:3001
 ```
 
 ## ▶️ Como Executar
@@ -182,6 +183,8 @@ npm run test:e2e
 npm run test:cov
 ```
 
+Os testes e2e apagam todos os dados do banco em `DATABASE_URL`. Use um banco só para testes.
+
 ### Frontend
 
 ```bash
@@ -189,9 +192,6 @@ cd frontend
 
 # Testes unitários
 npm run test
-
-# Testes e2e (se configurado)
-npm run test:e2e
 ```
 
 ## 📁 Estrutura do Projeto
@@ -220,7 +220,7 @@ fila-pro/
 │   │   └── types/         # Tipos TypeScript
 │   └── public/            # Assets estáticos
 ├── .github/
-│   └── workflows/         # CI/CD
+│   └── workflows/         # Integração contínua
 └── README.md
 ```
 
@@ -228,7 +228,8 @@ fila-pro/
 
 ### Backend
 
-- `npm run start` - Inicia em modo produção
+- `npm run start` - Compila e inicia
+- `npm run start:prod` - Inicia a versão já compilada
 - `npm run start:dev` - Inicia em modo desenvolvimento
 - `npm run build` - Compila TypeScript
 - `npm run test` - Executa testes unitários
@@ -243,13 +244,13 @@ fila-pro/
 - `npm run lint` - Executa ESLint
 - `npm run test` - Executa testes
 
-### CI/CD
+### Integração contínua
 
-O projeto inclui configuração GitHub Actions para CI/CD automático:
+O GitHub Actions roda em cada PR para a `main` e em cada push na `main`:
 
-- Lint e testes em cada push/PR
-- Build automatizado
-- Deploy para ambientes de staging/produção
+- Lint e testes do backend e do frontend
+- Testes e2e do backend com PostgreSQL
+- Build do backend
 
 ## 📝 API Documentation
 
@@ -267,15 +268,16 @@ A documentação completa da API está disponível via Swagger em `/api` quando 
 - `GET /queue/state` - Estado atual da fila
 - `POST /queue/call-next` - Chamar próximo ticket
 - `POST /queue/finish` - Finalizar atendimento
+- `GET /queue/public-state/:userId` - Estado público da fila, sem login
+- `GET /queue/my-position/:ticketCode` - Verificar posição na fila
 
 #### Tickets
 
 - `POST /tickets` - Criar novo ticket
-- `GET /tickets/my-position/:code` - Verificar posição na fila
 
 ## 🔒 Segurança
 
-- Autenticação JWT com tokens de curta duração
+- Autenticação JWT com tokens que valem 12 horas
 - CORS configurado para origens específicas
 - Validação de entrada com DTOs
 - Logs estruturados para auditoria
