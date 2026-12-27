@@ -98,13 +98,15 @@ export const useQueueState = (
         dropped = status !== "online";
       });
 
-      await connected;
-      setIsConnected(true);
-
+      // Antes de esperar a conexão: ela pode demorar, e a primeira atualização não pode se perder.
       webSocketService.onQueueUpdate((data: QueueState) => {
         setQueueState({ ...initialQueueState, ...data });
+        setHasData(true);
         setError(null);
       });
+
+      await connected;
+      setIsConnected(true);
     } catch (error) {
       handleError(error as Error);
     }

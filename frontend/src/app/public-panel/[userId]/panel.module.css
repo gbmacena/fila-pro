@@ -44,6 +44,8 @@
   gap: 0.5em;
 }
 .lostNote {
+  flex: none;
+  white-space: nowrap;
   font-size: 0.6em;
   font-weight: 600;
 }

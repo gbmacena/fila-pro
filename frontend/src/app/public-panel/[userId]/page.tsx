@@ -89,11 +89,7 @@ export default function PublicPanel() {
               <WifiOff aria-hidden="true" />
               Sem conexão. Confirme sua senha no balcão.
             </h1>
-            <p className={styles.lostNote}>
-              {connection === "offline"
-                ? "Recarregue esta página"
-                : "Tentando reconectar"}
-            </p>
+            <p className={styles.lostNote}>Tentando reconectar</p>
           </>
         ) : (
           <>
