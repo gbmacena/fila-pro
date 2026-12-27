@@ -13,6 +13,9 @@ import { useTicket } from "@/hooks/useTicket";
 import { formatWait, isSessionError, readableError } from "@/lib/messages";
 import styles from "./dashboard.module.css";
 
+/* Depois de chamar, o botão fica travado por este tempo: um clique repetido não pula ninguém. */
+const CALL_LOCK_MS = 800;
+
 export default function Dashboard() {
   const { user, token, logout, isAuthenticated, isLoading } = useAuth();
   const { queueState, connection, hasData, error, callNext, finish, refetch } =
@@ -22,12 +25,14 @@ export default function Dashboard() {
     createTicket,
     isLoading: isIssuing,
     error: issueError,
+    reset: resetTicket,
   } = useTicket({
     onSuccess: async () => {
       await refetch();
     },
   });
   const [busy, setBusy] = useState<"call" | "finish" | null>(null);
+  const [calling, setCalling] = useState<string | null>(null);
   const busyRef = useRef(false);
   const router = useRouter();
 
@@ -39,6 +44,7 @@ export default function Dashboard() {
 
   const { current, next, total } = queueState;
   const canCall = hasData && next.length > 0;
+  const nextCode = next[0]?.code ?? null;
 
   // Uma ação por vez: segurar a tecla ou clicar duas vezes não pula senhas.
   const run = useCallback(
@@ -46,22 +52,30 @@ export default function Dashboard() {
       if (busyRef.current) return;
       busyRef.current = true;
       setBusy(kind);
+      resetTicket();
+      const lock =
+        kind === "call"
+          ? new Promise((resolve) => setTimeout(resolve, CALL_LOCK_MS))
+          : null;
       try {
         await action();
         await refetch();
       } catch {
         // O hook guarda o erro e a tela mostra.
       } finally {
+        await lock;
         busyRef.current = false;
         setBusy(null);
       }
     },
-    [refetch],
+    [refetch, resetTicket],
   );
 
   const handleCallNext = useCallback(() => {
-    if (canCall) void run("call", callNext);
-  }, [canCall, run, callNext]);
+    if (!canCall || busyRef.current) return;
+    setCalling(nextCode);
+    void run("call", callNext);
+  }, [canCall, nextCode, run, callNext]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -104,9 +118,8 @@ export default function Dashboard() {
   }
 
   const isLost = connection === "reconnecting" || connection === "offline";
-  const isSocketError = !!error?.startsWith("Falha ao conectar ao WebSocket");
-  const queueError = error && !isSocketError ? error : null;
-  const sessionEnded = isSessionError(queueError) || isSessionError(issueError);
+  const sessionEnded = isSessionError(error) || isSessionError(issueError);
+  const buttonCode = busy === "call" ? calling : nextCode;
 
   return (
     <div className={styles.page}>
@@ -148,7 +161,7 @@ export default function Dashboard() {
       <main className={styles.body}>
         <section
           className={styles.desk}
-          data-estado={!hasData && queueError ? "apagada" : "normal"}
+          data-estado={!hasData && error ? "apagada" : "normal"}
           aria-label="Atendimento"
         >
           <div className={styles.deskHead}>
@@ -163,7 +176,7 @@ export default function Dashboard() {
               <p>
                 {hasData
                   ? "Balcão livre"
-                  : queueError
+                  : error
                     ? "A fila não carregou"
                     : "Carregando a fila"}
               </p>
@@ -180,9 +193,9 @@ export default function Dashboard() {
               </div>
             ) : (
               <>
-                {queueError && (
+                {error && (
                   <div className="aviso" role="alert">
-                    <span>{readableError(queueError)}</span>
+                    <span>{readableError(error)}</span>
                     {!hasData && (
                       <button
                         type="button"
@@ -194,12 +207,12 @@ export default function Dashboard() {
                     )}
                   </div>
                 )}
-                {isLost && !queueError && (
+                {isLost && !error && (
                   <div className="aviso" role="alert">
                     <span>
                       {connection === "offline"
-                        ? "A conexão ao vivo caiu. A lista só muda quando você chama ou gera uma senha."
-                        : "A conexão ao vivo caiu. Tentando reconectar."}
+                        ? "O servidor encerrou a conexão ao vivo. Recarregue a página para religar."
+                        : "A conexão ao vivo caiu. Tentando reconectar; a fila se atualiza sozinha na volta."}
                     </span>
                     {connection === "offline" && (
                       <button
@@ -226,9 +239,43 @@ export default function Dashboard() {
               aria-keyshortcuts="F2"
             >
               <span>{busy === "call" ? "Chamando" : "Chamar próxima"}</span>
-              {canCall && <strong className="num">{next[0].code}</strong>}
+              {buttonCode && <strong className="num">{buttonCode}</strong>}
             </button>
             <div className={styles.second}>
+              <Button
+                variant="ticket"
+                size="lg"
+                onClick={handleCreateTicket}
+                disabled={isIssuing}
+              >
+                {isIssuing ? "Gerando" : "Gerar senha"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => void run("finish", finish)}
+                disabled={!current || busy !== null}
+              >
+                {busy === "finish" ? "Finalizando" : "Finalizar atendimento"}
+              </Button>
+            </div>
+            {issueError && !sessionEnded && (
+              <div className="aviso" role="alert">
+                <span>{readableError(issueError)}</span>
+              </div>
+            )}
+            <div className={styles.notes}>
+              <p className={styles.issued} role="status">
+                {ticket ? (
+                  <>
+                    <strong>{ticket.code}</strong> gerada. Diga ao cliente.
+                  </>
+                ) : hasData ? (
+                  `Senha nova entra como ${total + 1}ª da fila.`
+                ) : (
+                  ""
+                )}
+              </p>
               <p className={styles.hint}>
                 {hasData && !canCall ? (
                   "Ninguém na fila para chamar."
@@ -238,47 +285,11 @@ export default function Dashboard() {
                   </>
                 )}
               </p>
-              <Button
-                variant="outline"
-                onClick={() => void run("finish", finish)}
-                disabled={!current || busy !== null}
-              >
-                {busy === "finish" ? "Finalizando" : "Finalizar atendimento"}
-              </Button>
             </div>
           </div>
         </section>
 
         <section className={styles.queue} aria-label="Fila de espera">
-          <div className={styles.issue}>
-            <Button
-              variant="sign"
-              size="lg"
-              onClick={handleCreateTicket}
-              disabled={isIssuing}
-            >
-              {isIssuing ? "Gerando" : "Gerar senha"}
-            </Button>
-            {issueError && !sessionEnded ? (
-              <div className="aviso" role="alert">
-                <span>{readableError(issueError)}</span>
-              </div>
-            ) : (
-              <p className={styles.issued} role="status">
-                {ticket ? (
-                  <>
-                    <strong>{ticket.code}</strong> gerada. Diga o número ao
-                    cliente.
-                  </>
-                ) : hasData ? (
-                  `A próxima entra na posição ${total + 1}.`
-                ) : (
-                  ""
-                )}
-              </p>
-            )}
-          </div>
-
           <div className={styles.queueHead}>
             <h2>Fila de espera</h2>
             {hasData && (
@@ -307,14 +318,14 @@ export default function Dashboard() {
                 <p>
                   {hasData
                     ? "Ninguém esperando"
-                    : queueError
+                    : error
                       ? "Lista indisponível"
                       : "Buscando as senhas"}
                 </p>
                 <p>
                   {hasData
                     ? "Quando alguém chegar, gere uma senha."
-                    : queueError
+                    : error
                       ? "Ela aparece aqui quando a fila carregar."
                       : "Pode levar alguns segundos."}
                 </p>
