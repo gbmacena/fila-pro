@@ -29,7 +29,7 @@ const FACTS = [
   ],
   [
     "E se a internet cair?",
-    "A placa apaga e a tela avisa para confirmar a senha no balcão, em vez de mostrar um número velho como se fosse o atual.",
+    "A placa apaga e a tela avisa para confirmar a senha no balcão, em vez de mostrar um número velho como se fosse o atual. Quando a internet volta, ela se atualiza sozinha.",
   ],
   [
     "Quantas filas cabem em uma conta?",
@@ -119,7 +119,11 @@ export default function Home() {
             </li>
             <li>
               <div className={styles.screen} aria-hidden="true">
-                <Plate code="A043" />
+                <p>
+                  <span>Chamando agora</span>
+                  <span>Dirija-se ao balcão</span>
+                </p>
+                <Plate code="A043" state="chamando" />
                 <Strip codes={["A044", "A045", "A046", "A047", "A048"]} />
               </div>
               <div>

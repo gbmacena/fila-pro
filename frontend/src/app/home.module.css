@@ -83,6 +83,12 @@
   max-width: 28rem;
   color: var(--texto-2);
 }
+/* Os números se medem pelo quadro, não pela janela: não encostam na borda em tela nenhuma. */
+.single,
+.line,
+.screen {
+  container-type: inline-size;
+}
 .single,
 .line {
   --furo: 0.5rem;
@@ -100,7 +106,7 @@
   background: var(--papel);
 }
 .single span {
-  font-size: clamp(2.5rem, 4.3vw, 4.75rem);
+  font-size: min(21cqi, 6rem);
 }
 .line ol {
   display: flex;
@@ -112,7 +118,7 @@
   place-items: center;
 }
 .line span {
-  font-size: 3.25rem;
+  font-size: min(16cqi, 3.25rem);
 }
 .line li:not(:nth-child(2)) span {
   color: #76746b;
@@ -120,14 +126,26 @@
 .screen {
   --folga: 1.25rem;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background: var(--tinta);
-  border: 0.75rem solid var(--tinta);
+  color: var(--placa);
+}
+.path .screen > p {
+  display: flex;
+  max-width: none;
+  margin: 0;
+  color: var(--placa);
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0;
+  font-size: clamp(1rem, 4cqi, 1.375rem);
+  font-weight: 800;
+  line-height: 1.1;
 }
 .screen ol {
   display: flex;
-  gap: 0;
-  margin: 0.75rem 0 0;
+  padding: 1.25rem;
+  border-top: 3px solid var(--placa);
 }
 .screen li {
   flex: 1;
@@ -136,7 +154,17 @@
   padding: 1.1rem 0;
 }
 .screen li span {
-  font-size: clamp(1.25rem, 2.4vw, 2.5rem);
+  font-size: min(5.2cqi, 2.5rem);
+}
+/* Quadro estreito: três bilhetes legíveis em vez de cinco espremidos. */
+@container (max-width: 520px) {
+  .screen li:nth-child(n + 4),
+  .path .screen > p span + span {
+    display: none;
+  }
+  .screen li span {
+    font-size: 8.2cqi;
+  }
 }
 
 /* Diretório: como a placa de andares de um prédio. */
@@ -256,9 +284,6 @@
   }
   .path > ol > li {
     grid-template-rows: 15rem auto;
-  }
-  .single span {
-    font-size: 5.25rem;
   }
   .hideSmall {
     display: none !important;

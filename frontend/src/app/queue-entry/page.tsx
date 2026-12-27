@@ -41,7 +41,7 @@ export default function QueueEntry() {
       <header className="barra">
         <Logo />
         <Link className="link" href="/dashboard">
-          Painel do atendente
+          Ir para o painel
         </Link>
       </header>
       <main>
