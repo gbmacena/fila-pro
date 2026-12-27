@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { QueueState } from "@/types";
 import { queueService } from "@/services/queue";
-import { webSocketService } from "@/services/socket";
+import { webSocketService, type ConnectionStatus } from "@/services/socket";
 import { STORAGE_KEYS } from "@/lib/config";
 
 interface UseQueueStateOptions {
@@ -14,6 +14,8 @@ interface UseQueueStateOptions {
 interface UseQueueStateReturn {
   queueState: QueueState;
   isConnected: boolean;
+  connection: ConnectionStatus | "connecting";
+  hasData: boolean;
   isLoading: boolean;
   error: string | null;
   callNext: () => Promise<void>;
@@ -39,6 +41,10 @@ export const useQueueState = (
 
   const [queueState, setQueueState] = useState<QueueState>(initialQueueState);
   const [isConnected, setIsConnected] = useState(false);
+  const [connection, setConnection] = useState<
+    ConnectionStatus | "connecting"
+  >("connecting");
+  const [hasData, setHasData] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,31 +59,6 @@ export const useQueueState = (
     [onError],
   );
 
-  const connect = useCallback(async () => {
-    try {
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      await webSocketService.connect(authToken);
-      setIsConnected(true);
-
-      webSocketService.onQueueUpdate((data: QueueState) => {
-        setQueueState({ ...initialQueueState, ...data });
-        setError(null);
-      });
-    } catch (error) {
-      handleError(error as Error);
-    }
-  }, [handleError]);
-
-  const disconnect = useCallback(() => {
-    webSocketService.disconnect();
-    setIsConnected(false);
-  }, []);
-
   const fetchQueueState = useCallback(async () => {
     try {
       setIsLoading(true);
@@ -91,12 +72,50 @@ export const useQueueState = (
 
       const data = await queueService.getAdminState(authToken);
       setQueueState({ ...initialQueueState, ...data });
+      setHasData(true);
     } catch (error) {
       handleError(error as Error);
     } finally {
       setIsLoading(false);
     }
   }, [handleError]);
+
+  const connect = useCallback(async () => {
+    try {
+      const authToken =
+        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
+      if (!authToken) {
+        throw new Error("Token de autenticação não encontrado");
+      }
+
+      const connected = webSocketService.connect(authToken);
+      let dropped = false;
+      webSocketService.onConnectionChange((status) => {
+        setConnection(status);
+        setIsConnected(status === "online");
+        // Quem ficou sem conexão perdeu atualizações: busca a fila ao voltar.
+        if (status === "online" && dropped) void fetchQueueState();
+        dropped = status !== "online";
+      });
+
+      // Antes de esperar a conexão: ela pode demorar, e a primeira atualização não pode se perder.
+      webSocketService.onQueueUpdate((data: QueueState) => {
+        setQueueState({ ...initialQueueState, ...data });
+        setHasData(true);
+        setError(null);
+      });
+
+      await connected;
+      setIsConnected(true);
+    } catch (error) {
+      handleError(error as Error);
+    }
+  }, [handleError, fetchQueueState]);
+
+  const disconnect = useCallback(() => {
+    webSocketService.disconnect();
+    setIsConnected(false);
+  }, []);
 
   const callNext = useCallback(async () => {
     try {
@@ -150,6 +169,8 @@ export const useQueueState = (
   return {
     queueState,
     isConnected,
+    connection,
+    hasData,
     isLoading,
     error,
     callNext,

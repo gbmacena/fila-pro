@@ -1,25 +1,22 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Overpass } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { Toaster } from "@/components/ui/sonner";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const overpass = Overpass({
+  variable: "--font-overpass",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Sistema de Filas - FilaPro",
-  description: "Sistema de gerenciamento de filas em tempo real",
-  icons: {
-    icon: "/favicon.svg",
-  },
+  title: "FilaPro: senhas de atendimento em tempo real",
+  description:
+    "Gere senhas, chame a próxima e mostre o número em uma tela, em tempo real.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
 };
 
 export default function RootLayout({
@@ -30,7 +27,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${overpass.variable} antialiased`}
       >
         <AuthProvider>
           {children}

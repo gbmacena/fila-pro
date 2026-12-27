@@ -1,0 +1,214 @@
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--e-3) var(--e-5);
+  padding: clamp(2rem, 4.5vh, 3.5rem) var(--margem);
+}
+.intro h1 {
+  max-width: 13em;
+  font-size: clamp(2.375rem, 0.9rem + 4.7vw, 5.5rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.intro p {
+  max-width: 30rem;
+  margin-bottom: 1.25rem;
+  font-size: var(--t-guia);
+  line-height: 1.4;
+}
+
+/* O prédio: uma laje preta, três lugares. O chão emenda na seção de baixo. */
+.building {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(10px, 1.1vw, 20px);
+  background: var(--tinta);
+}
+.building section {
+  display: flex;
+  flex-direction: column;
+  background: var(--placa);
+}
+.building section:nth-child(2) {
+  background: var(--papel);
+}
+.building h2 {
+  padding: 0.7em var(--margem) 0.4em;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: clamp(1.25rem, 2.1vw, 2.25rem);
+  font-weight: 900;
+}
+.building section + section h2 {
+  padding-left: 1.5rem;
+}
+.building svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.uses {
+  padding: var(--e-5) var(--margem);
+  background: var(--tinta);
+  color: var(--papel);
+}
+.uses h2,
+.desk h2,
+.screens h2 {
+  font-size: var(--t-secao);
+  font-weight: 900;
+}
+.uses table {
+  width: 100%;
+  margin-top: var(--e-4);
+  border-collapse: collapse;
+  text-align: left;
+}
+.uses thead th {
+  padding-bottom: 0.75rem;
+  color: var(--texto-2-claro);
+  font-weight: 600;
+}
+.uses tbody tr {
+  border-top: 2px solid #55534c;
+}
+.uses tbody th {
+  width: 36%;
+  padding: 1.1rem 1rem 0.7rem 0;
+  color: var(--placa);
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.uses td {
+  width: 32%;
+  padding: 1.1rem 1rem 0.7rem 0;
+  font-size: var(--t-guia);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--e-5);
+  padding: var(--e-6) 0 var(--e-6) var(--margem);
+}
+.desk p,
+.about p {
+  margin-top: var(--e-2);
+  max-width: 32rem;
+  font-size: var(--t-guia);
+  line-height: 1.45;
+}
+/* encosta na borda direita da página */
+.framed {
+  border: 10px solid var(--tinta);
+  border-right: 0;
+}
+
+.screens {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+  gap: var(--e-4);
+  padding: var(--e-6) var(--margem);
+  background: var(--placa);
+}
+.wide > div,
+.tall > div {
+  border: 10px solid var(--tinta);
+}
+.tall {
+  grid-row: span 2;
+}
+.about {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--e-4);
+}
+.about h2 {
+  grid-column: 1 / -1;
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--e-4);
+  padding: var(--e-6) var(--margem) var(--e-5);
+  background: var(--tinta);
+  color: var(--papel);
+  --foco: var(--placa);
+}
+.end h2 {
+  max-width: 12em;
+  font-size: clamp(2.375rem, 0.9rem + 4.2vw, 5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 860px) {
+  .intro,
+  .desk,
+  .screens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .uses,
+  .desk,
+  .screens,
+  .end {
+    padding-block: var(--e-5);
+  }
+  .desk {
+    gap: var(--e-4);
+  }
+  .tall {
+    grid-row: auto;
+    width: 62%;
+    margin-left: auto;
+  }
+  .about {
+    order: -1;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .uses thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .uses tbody tr,
+  .uses tbody th,
+  .uses td {
+    display: block;
+    width: auto;
+  }
+  .uses tbody tr {
+    padding: 1.1rem 0;
+  }
+  .uses tbody th,
+  .uses td {
+    padding: 0.2rem 0;
+  }
+  .uses td::before {
+    content: attr(data-rotulo) " ";
+    color: var(--texto-2-claro);
+    font-weight: 400;
+  }
+}
+@media (max-width: 700px) {
+  .building {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .building section + section h2 {
+    padding-left: var(--margem);
+  }
+}

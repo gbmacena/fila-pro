@@ -1,48 +1,39 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Wifi, WifiOff } from "lucide-react";
+import { Logo } from "@/components/logo";
+import { Plate } from "@/components/plate";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueueState } from "@/hooks/useQueueState";
 import { useTicket } from "@/hooks/useTicket";
-import {
-  Users,
-  Play,
-  Square,
-  LogOut,
-  TrendingUp,
-  Wifi,
-  WifiOff,
-  Plus,
-  Ticket,
-  List,
-  Eye,
-} from "lucide-react";
-import { toast } from "sonner";
+import { formatWait, isSessionError, readableError } from "@/lib/messages";
+import styles from "./dashboard.module.css";
+
+/* Depois de chamar, o botão fica travado por este tempo: um clique repetido não pula ninguém. */
+const CALL_LOCK_MS = 800;
 
 export default function Dashboard() {
   const { user, token, logout, isAuthenticated, isLoading } = useAuth();
-  const { queueState, isConnected, callNext, finish, refetch } =
+  const { queueState, connection, hasData, error, callNext, finish, refetch } =
     useQueueState(token);
-  const { createTicket, isLoading: creatingTicket } = useTicket({
-    onSuccess: async (ticket) => {
-      toast.success(`Ticket ${ticket.code} criado com sucesso!`);
+  const {
+    ticket,
+    createTicket,
+    isLoading: isIssuing,
+    error: issueError,
+    reset: resetTicket,
+  } = useTicket({
+    onSuccess: async () => {
       await refetch();
     },
-    onError: (error) => {
-      toast.error(error.message);
-    },
   });
-
+  const [busy, setBusy] = useState<"call" | "finish" | null>(null);
+  const [calling, setCalling] = useState<string | null>(null);
+  const busyRef = useRef(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -51,49 +42,73 @@ export default function Dashboard() {
     }
   }, [isAuthenticated, isLoading, router]);
 
-  const handleCallNext = async () => {
-    try {
-      await callNext();
-      toast.success("Próximo ticket chamado!");
-      await refetch();
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Erro desconhecido";
-      toast.error(message || "Erro ao chamar próximo ticket");
-    }
-  };
+  const { current, next, total } = queueState;
+  const canCall = hasData && next.length > 0;
+  const nextCode = next[0]?.code ?? null;
 
-  const handleFinish = async () => {
-    try {
-      await finish();
-      toast.success("Atendimento finalizado!");
-      await refetch();
-    } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : "Erro desconhecido";
-      toast.error(message || "Erro ao finalizar atendimento");
-    }
-  };
+  // Uma ação por vez: segurar a tecla ou clicar duas vezes não pula senhas.
+  const run = useCallback(
+    async (kind: "call" | "finish", action: () => Promise<void>) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(kind);
+      resetTicket();
+      const lock =
+        kind === "call"
+          ? new Promise((resolve) => setTimeout(resolve, CALL_LOCK_MS))
+          : null;
+      try {
+        await action();
+        await refetch();
+      } catch {
+        // O hook guarda o erro e a tela mostra.
+      } finally {
+        await lock;
+        busyRef.current = false;
+        setBusy(null);
+      }
+    },
+    [refetch, resetTicket],
+  );
+
+  const handleCallNext = useCallback(() => {
+    if (!canCall || busyRef.current) return;
+    setCalling(nextCode);
+    void run("call", callNext);
+  }, [canCall, nextCode, run, callNext]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F2") return;
+      event.preventDefault();
+      if (!event.repeat) handleCallNext();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleCallNext]);
 
   const handleCreateTicket = async () => {
     try {
       await createTicket();
-    } catch {}
+    } catch {
+      // O hook guarda o erro e a tela mostra.
+    }
   };
 
   const handleLogout = () => {
     logout();
     router.push("/");
-    toast.success("Logout realizado com sucesso!");
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-linear-to-br from-blue-50 via-teal-50 to-cyan-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Carregando...</p>
-        </div>
+      <div className={styles.page}>
+        <header className="barra">
+          <Logo />
+        </header>
+        <p className={styles.wait} role="status">
+          Abrindo o painel
+        </p>
       </div>
     );
   }
@@ -102,270 +117,227 @@ export default function Dashboard() {
     return null;
   }
 
+  const isLost = connection === "reconnecting" || connection === "offline";
+  const sessionEnded = isSessionError(error) || isSessionError(issueError);
+  const buttonCode = busy === "call" ? calling : nextCode;
+
   return (
-    <div className="min-h-screen bg-linear-to-br from-blue-50 via-teal-50 to-cyan-50">
-      {/* Header */}
-      <header className="bg-white shadow-lg border-b-4 border-teal-500">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center space-x-4">
-              <List className="h-8 w-8 text-teal-600" />
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900">FilaPro</h1>
-                <p className="text-sm text-gray-600">Dashboard</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2">
-                {isConnected ? (
-                  <Badge
-                    variant="secondary"
-                    className="bg-green-100 text-green-800"
-                  >
-                    <Wifi className="mr-1 h-3 w-3" />
-                    Online
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="secondary"
-                    className="bg-red-100 text-red-800"
-                  >
-                    <WifiOff className="mr-1 h-3 w-3" />
-                    Offline
-                  </Badge>
-                )}
-              </div>
-              <span className="text-sm text-gray-600 hidden sm:block">
-                Olá, {user?.username}
-              </span>
-              <Button variant="ghost" size="sm" onClick={handleLogout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Sair
-              </Button>
-            </div>
-          </div>
+    <div className={styles.page}>
+      <header className="barra">
+        <Logo />
+        <div className="grupo">
+          <span className={styles.live} role="status">
+            {isLost ? (
+              <WifiOff aria-hidden="true" color="var(--placa)" />
+            ) : (
+              <Wifi aria-hidden="true" />
+            )}
+            <span>
+              {isLost
+                ? "Sem conexão"
+                : connection === "online"
+                  ? "Ao vivo"
+                  : "Conectando"}
+            </span>
+          </span>
+          <span className={styles.user} title={user?.username}>
+            {user?.username}
+          </span>
+          <a
+            className="link"
+            href={`/public-panel/${user?.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Tela pública
+            <span className="sr-only"> (abre em outra aba)</span>
+          </a>
+          <button type="button" className="link" onClick={handleLogout}>
+            Sair
+          </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="container mx-auto px-6 py-8">
-        <div className="grid lg:grid-cols-4 gap-6">
-          {/* Current Service */}
-          <Card className="lg:col-span-2 bg-white border-4 border-teal-200 shadow-xl">
-            <CardHeader className="bg-teal-50 border-b-4 border-teal-200">
-              <CardTitle className="text-center text-xl text-teal-800 flex items-center justify-center">
-                <Ticket className="mr-2 h-6 w-6" />
-                Em Atendimento
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-center p-8">
-              <div className="text-8xl font-black text-teal-600 mb-6 bg-teal-50 rounded-2xl py-8 border-4 border-teal-300">
-                {queueState.current || "--"}
-              </div>
-              <p className="text-gray-600 mb-8 text-lg">
-                {queueState.current
-                  ? "Cliente sendo atendido no balcão"
-                  : "Aguardando próximo cliente"}
+      <main className={styles.body}>
+        <section
+          className={styles.desk}
+          data-estado={!hasData && error ? "apagada" : "normal"}
+          aria-label="Atendimento"
+        >
+          <div className={styles.deskHead}>
+            <h1>Senha atual</h1>
+            <p>{current ? "em atendimento" : ""}</p>
+          </div>
+
+          {current ? (
+            <Plate code={current} />
+          ) : (
+            <div className={styles.empty}>
+              <p>
+                {hasData
+                  ? "Ninguém em atendimento"
+                  : error
+                    ? "A fila não carregou"
+                    : "Carregando a fila"}
               </p>
+            </div>
+          )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <Button
-                  size="lg"
-                  className="bg-green-600 hover:bg-green-700 text-white font-bold py-4 text-lg"
-                  onClick={handleCallNext}
-                  disabled={queueState.next.length === 0}
-                >
-                  <Play className="mr-2 h-6 w-6" />
-                  Chamar Próximo
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50 font-bold py-4 text-lg"
-                  onClick={handleFinish}
-                  disabled={!queueState.current}
-                >
-                  <Square className="mr-2 h-6 w-6" />
-                  Finalizar
-                </Button>
+          <div className={styles.actions}>
+            {sessionEnded ? (
+              <div className="aviso" role="alert">
+                <span>{readableError("Unauthorized")}</span>
+                <Link className="link" href="/login">
+                  Entrar de novo
+                </Link>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Create New Ticket */}
-          <Card className="lg:col-span-2 bg-white shadow-sm border">
-            <CardHeader className="border-b">
-              <CardTitle className="text-center text-lg text-gray-900 flex items-center justify-center">
-                <Plus className="mr-2 h-5 w-5" />
-                Novo Pedido
-              </CardTitle>
-              <CardDescription className="text-center">
-                Criar ticket para novo cliente
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-center p-6">
-              <div className="mb-6">
-                <div className="text-4xl font-bold text-gray-900 mb-2">
-                  {queueState.total + 1}
-                </div>
-                <div className="text-sm text-gray-600">Próxima posição</div>
-              </div>
-
-              <Button
-                size="lg"
-                className="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-4"
-                onClick={handleCreateTicket}
-                disabled={creatingTicket}
-              >
-                {creatingTicket ? (
-                  "Criando..."
-                ) : (
-                  <>
-                    <Plus className="mr-2 h-5 w-5" />
-                    Criar Ticket
-                  </>
-                )}
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Queue List */}
-          <Card className="lg:col-span-2 bg-white border-4 border-yellow-200 shadow-xl">
-            <CardHeader className="bg-yellow-50 border-b-4 border-yellow-200">
-              <CardTitle className="text-center text-lg text-yellow-800 flex items-center justify-center">
-                <Users className="mr-2 h-5 w-5" />
-                Fila de Espera
-              </CardTitle>
-              <CardDescription className="text-center">
-                {queueState.total} cliente{queueState.total !== 1 ? "s" : ""}{" "}
-                aguardando
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="space-y-3 max-h-80 overflow-y-auto">
-                {queueState.next.length > 0 ? (
-                  queueState.next.map((ticket, index) => (
-                    <div
-                      key={`${ticket.code}-${index}`}
-                      className={`flex items-center justify-between p-4 rounded-xl border-2 shadow-md ${
-                        index === 0
-                          ? "bg-yellow-100 border-yellow-400 shadow-yellow-200"
-                          : "bg-gray-50 border-gray-200"
-                      }`}
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div
-                          className={`text-2xl font-black px-3 py-1 rounded-lg ${
-                            index === 0
-                              ? "bg-yellow-500 text-white"
-                              : "bg-gray-200 text-gray-700"
-                          }`}
-                        >
-                          {ticket.code}
-                        </div>
-                        <div>
-                          <div className="font-semibold text-gray-800">
-                            {ticket.code}
-                          </div>
-                          <div className="text-sm text-gray-600">
-                            {index} pessoa{index !== 1 ? "s" : ""} na frente
-                          </div>
-                          {index === 0 && (
-                            <div className="text-sm text-yellow-700 font-medium">
-                              PRÓXIMO A SER CHAMADO
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      {index === 0 && (
-                        <Badge className="bg-yellow-500 text-white font-bold">
-                          Pronto!
-                        </Badge>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-12">
-                    <Users className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                    <div className="text-gray-500 text-lg font-medium">
-                      Nenhum cliente aguardando
-                    </div>
-                    <div className="text-gray-400 text-sm mt-2">
-                      Use &quot;Criar Ticket&quot; quando um cliente fizer um
-                      pedido
-                    </div>
+            ) : (
+              <>
+                {error && (
+                  <div className="aviso" role="alert">
+                    <span>{readableError(error)}</span>
+                    {!hasData && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => void refetch()}
+                      >
+                        Carregar de novo
+                      </button>
+                    )}
                   </div>
                 )}
-              </div>
-            </CardContent>
-          </Card>
+                {isLost && !error && (
+                  <div className="aviso" role="alert">
+                    <span>
+                      {connection === "offline"
+                        ? "O servidor encerrou a conexão ao vivo. Recarregue a página para religar."
+                        : "A conexão ao vivo caiu. Tentando reconectar; a fila se atualiza sozinha na volta."}
+                    </span>
+                    {connection === "offline" && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => window.location.reload()}
+                      >
+                        Recarregar página
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
 
-          {/* Future Features */}
-          <Card className="lg:col-span-2 bg-white border-4 border-purple-200 shadow-xl border-dashed">
-            <CardHeader className="bg-purple-50 border-b-4 border-purple-200">
-              <CardTitle className="text-center text-lg text-purple-800 flex items-center justify-center">
-                <TrendingUp className="mr-2 h-5 w-5" />
-                Previsão Inteligente
-              </CardTitle>
-              <CardDescription className="text-center">
-                Funcionalidade em desenvolvimento
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-center p-8">
-              <div className="text-6xl font-bold text-purple-300 mb-4">--</div>
-              <p className="text-gray-600 mb-4">
-                Sistema de IA para prever demanda e otimizar atendimento baseado
-                em:
-              </p>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div className="bg-purple-50 p-3 rounded-lg">
-                  📊 Padrões históricos
-                </div>
-                <div className="bg-purple-50 p-3 rounded-lg">
-                  🕐 Horários de pico
-                </div>
-                <div className="bg-purple-50 p-3 rounded-lg">
-                  📈 Tendências sazonais
-                </div>
-                <div className="bg-purple-50 p-3 rounded-lg">
-                  ⚡ Otimização automática
-                </div>
-              </div>
-              <Badge
-                variant="outline"
-                className="mt-6 border-purple-300 text-purple-600"
-              >
-                Em breve
-              </Badge>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Quick Actions */}
-        <Card className="mt-8 bg-linear-to-r from-blue-50 to-teal-50 border-2 border-blue-200">
-          <CardHeader className="text-center">
-            <CardTitle className="text-blue-800 flex items-center justify-center">
-              <Eye className="mr-2 h-5 w-5" />
-              Ações Rápidas
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-center">
-            <Button
-              variant="default"
-              size="lg"
-              asChild
-              className="bg-blue-600 hover:bg-blue-700"
+            <button
+              type="button"
+              className={styles.call}
+              onClick={handleCallNext}
+              onKeyDown={(event) => {
+                if (event.repeat) event.preventDefault();
+              }}
+              aria-disabled={!canCall || busy !== null}
+              aria-keyshortcuts="F2"
             >
-              <a
-                href={`/public-panel/${user?.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <span>{busy === "call" ? "Chamando" : "Chamar próxima"}</span>
+              {buttonCode && <strong className="num">{buttonCode}</strong>}
+            </button>
+            <div className={styles.second}>
+              <Button
+                variant="ticket"
+                size="lg"
+                onClick={handleCreateTicket}
+                disabled={isIssuing}
               >
-                Ver Painel Público
-              </a>
-            </Button>
-          </CardContent>
-        </Card>
+                {isIssuing ? "Gerando" : "Gerar senha"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => void run("finish", finish)}
+                disabled={!current || busy !== null}
+              >
+                {busy === "finish" ? "Finalizando" : "Finalizar atendimento"}
+              </Button>
+            </div>
+            {issueError && !sessionEnded && (
+              <div className="aviso" role="alert">
+                <span>{readableError(issueError)}</span>
+              </div>
+            )}
+            <div className={styles.notes}>
+              <p className={styles.issued} role="status">
+                {ticket ? (
+                  <>
+                    <strong>{ticket.code}</strong> gerada. Avise a pessoa.
+                  </>
+                ) : hasData ? (
+                  `Senha nova entra como ${total + 1}ª da fila.`
+                ) : (
+                  ""
+                )}
+              </p>
+              <p className={styles.hint}>
+                {hasData && !canCall ? (
+                  "Ninguém na fila para chamar."
+                ) : (
+                  <>
+                    Tecla <kbd>F2</kbd> chama a próxima
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.queue} aria-label="Fila de espera">
+          <div className={styles.queueHead}>
+            <h2>Fila de espera</h2>
+            {hasData && (
+              <p>
+                {total} {total === 1 ? "pessoa" : "pessoas"}
+              </p>
+            )}
+          </div>
+
+          <div className={styles.scroll}>
+            {next.length > 0 ? (
+              <ol className="tira tira-em-pe">
+                {next.map((item, index) => (
+                  <li key={item.code} className={`bilhete ${styles.row}`}>
+                    <span className="num">{item.code}</span>
+                    <p>
+                      {index === 0
+                        ? "é a próxima"
+                        : `cerca de ${formatWait(item.estimatedWait)}`}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <div className={styles.blank}>
+                <p>
+                  {hasData
+                    ? "Ninguém esperando"
+                    : error
+                      ? "Lista indisponível"
+                      : "Buscando as senhas"}
+                </p>
+                <p>
+                  {hasData
+                    ? "Quando alguém chegar, gere uma senha."
+                    : error
+                      ? "Ela aparece aqui quando a fila carregar."
+                      : "Pode levar alguns segundos."}
+                </p>
+              </div>
+            )}
+            {total > next.length && next.length > 0 && (
+              <p className={styles.rest}>
+                E mais {total - next.length} depois destas.
+              </p>
+            )}
+          </div>
+        </section>
       </main>
     </div>
   );
