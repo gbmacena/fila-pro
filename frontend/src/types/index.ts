@@ -36,23 +36,6 @@ export interface TicketResponse {
   estimatedWait?: number;
 }
 
-export interface MyPosition {
-  position: number;
-  estimatedWait: number;
-}
-
-export interface ApiError {
-  message: string;
-  error: string;
-  statusCode: number;
-}
-
-// WebSocket Events
-export interface QueueUpdateEvent {
-  type: "queue_update";
-  data: QueueState;
-}
-
 // Context Types
 export interface AuthContextType {
   user: User | null;
