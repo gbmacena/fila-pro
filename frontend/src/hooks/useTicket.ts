@@ -1,7 +1,6 @@
 import { useState, useCallback } from "react";
 import { TicketResponse } from "@/types";
 import { ticketService } from "@/services/tickets";
-import { STORAGE_KEYS } from "@/lib/config";
 
 interface UseTicketOptions {
   onSuccess?: (ticket: TicketResponse) => void;
@@ -16,7 +15,11 @@ interface UseTicketReturn {
   reset: () => void;
 }
 
-export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
+/* O token vem de quem usa: o do navegador pode já ser de outra conta, aberta em outra aba. */
+export const useTicket = (
+  token: string,
+  options: UseTicketOptions = {},
+): UseTicketReturn => {
   const { onSuccess, onError } = options;
 
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
@@ -28,11 +31,6 @@ export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
       try {
         setIsLoading(true);
         setError(null);
-
-        const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
-        if (!token) {
-          throw new Error("Usuário não autenticado");
-        }
 
         const newTicket = await ticketService.createTicket(token, priority);
         setTicket(newTicket);
@@ -47,7 +45,7 @@ export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
         setIsLoading(false);
       }
     },
-    [onSuccess, onError],
+    [token, onSuccess, onError],
   );
 
   const reset = useCallback(() => {

@@ -51,7 +51,7 @@ export function Desk({
     isLoading: isIssuing,
     error: issueError,
     reset: resetTicket,
-  } = useTicket({ onSuccess: () => void queue.refetch() });
+  } = useTicket(token, { onSuccess: () => void queue.refetch() });
   const [calling, setCalling] = useState<string | null>(null);
   const [skippedId, setSkippedId] = useState<string | null>(null);
 

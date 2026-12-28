@@ -6,6 +6,7 @@ import { Logo } from "@/components/logo";
 import { TicketQr, ticketUrl } from "@/components/ticket-qr";
 import { TicketSlip } from "@/components/ticket-slip";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
 import { ticketService } from "@/services/tickets";
 import { TicketResponse } from "@/types";
 import { formatWait, isSessionError, readableError } from "@/lib/messages";
@@ -14,6 +15,8 @@ import { formatWait, isSessionError, readableError } from "@/lib/messages";
 const TICKET_VISIBLE_MS = 45_000;
 
 export default function QueueEntry() {
+  // A conta com que esta aba abriu: outra aba pode ter entrado em outra depois.
+  const { token, isLoading } = useAuth();
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
   const [loading, setLoading] = useState<"common" | "priority" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +33,6 @@ export default function QueueEntry() {
     setError(null);
     setNeedsLogin(false);
     try {
-      const token = localStorage.getItem("token");
       if (!token) {
         setNeedsLogin(true);
         setError("Este aparelho ainda não entrou em nenhuma conta.");
@@ -151,7 +153,7 @@ export default function QueueEntry() {
               size="lg"
               className="min-h-28 w-full text-3xl"
               onClick={() => takeTicket("common")}
-              disabled={loading !== null}
+              disabled={isLoading || loading !== null}
             >
               {loading === "common" ? "Gerando senha" : "Gerar minha senha"}
             </Button>
@@ -160,7 +162,7 @@ export default function QueueEntry() {
               size="lg"
               className="mt-4 min-h-16 w-full"
               onClick={() => takeTicket("priority")}
-              disabled={loading !== null}
+              disabled={isLoading || loading !== null}
               aria-describedby="preferencial"
             >
               {loading === "priority" ? "Gerando senha" : "Senha preferencial"}

@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AuthProvider } from "@/contexts/AuthContext";
 import { ticketService } from "@/services/tickets";
 import QueueEntry from "../page";
 
@@ -13,14 +14,45 @@ const createTicket = jest.mocked(ticketService.createTicket);
 const onScreen = async () => within(await screen.findByRole("status"));
 
 const takeTicket = async () => {
-  render(<QueueEntry />);
+  render(<QueueEntry />, { wrapper: AuthProvider });
   await userEvent.click(
     screen.getByRole("button", { name: "Gerar minha senha" }),
   );
 };
 
 describe("Entrada na fila", () => {
-  beforeEach(() => localStorage.setItem("token", "t"));
+  beforeEach(() => {
+    localStorage.setItem("token", "t");
+    localStorage.setItem("user", JSON.stringify({ id: "conta-1" }));
+  });
+
+  it("outra conta entrou em outra aba: a senha continua sendo desta", async () => {
+    createTicket.mockResolvedValue({
+      code: "A012",
+      priority: false,
+      publicToken: "segredo",
+      position: 4,
+      estimatedWait: 6,
+    });
+    render(<QueueEntry />, { wrapper: AuthProvider });
+    localStorage.setItem("token", "outra-conta");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Gerar minha senha" }),
+    );
+
+    expect(createTicket).toHaveBeenLastCalledWith("t", false);
+  });
+
+  it("sem conta neste aparelho, pede para entrar", async () => {
+    localStorage.clear();
+    createTicket.mockClear();
+    await takeTicket();
+
+    expect(
+      screen.getByRole("link", { name: "Entrar na conta" }),
+    ).toBeInTheDocument();
+    expect(createTicket).not.toHaveBeenCalled();
+  });
 
   it("mostra a senha, a posição e a espera", async () => {
     createTicket.mockResolvedValue({
@@ -80,7 +112,7 @@ describe("Entrada na fila", () => {
       position: 2,
       estimatedWait: 3,
     });
-    render(<QueueEntry />);
+    render(<QueueEntry />, { wrapper: AuthProvider });
     await userEvent.click(
       screen.getByRole("button", { name: "Senha preferencial" }),
     );
@@ -100,7 +132,7 @@ describe("Entrada na fila", () => {
       position: 4,
       estimatedWait: 6,
     });
-    render(<QueueEntry />);
+    render(<QueueEntry />, { wrapper: AuthProvider });
     await act(async () =>
       screen.getByRole("button", { name: "Gerar minha senha" }).click(),
     );
