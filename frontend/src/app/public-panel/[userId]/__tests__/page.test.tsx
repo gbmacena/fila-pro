@@ -43,7 +43,7 @@ describe("Tela pública", () => {
     expect(announced()).toBe("Senha atual: A005, balcão 1.");
 
     act(() => sendUpdate(queue(["A006", 2], ["A005", 1])));
-    expect(announced()).toBe("Senha A006, balcão 2. É a sua vez.");
+    expect(announced()).toBe("Senha A006, balcão 2.");
     expect(screen.getByText("Nos balcões")).toBeInTheDocument();
     expect(screen.getByText("A005")).toBeInTheDocument();
 
@@ -60,6 +60,6 @@ describe("Tela pública", () => {
   it("a mesma senha chamada outra vez é anunciada", () => {
     act(() => sendUpdate(queue(["A005", 1])));
     act(() => sendUpdate(queue(["A005", 1, 2])));
-    expect(announced()).toBe("Senha A005, balcão 1. É a sua vez.");
+    expect(announced()).toBe("Senha A005, balcão 1.");
   });
 });

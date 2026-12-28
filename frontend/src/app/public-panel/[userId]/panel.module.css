@@ -71,38 +71,9 @@
   background: var(--apagado);
 }
 
-/* A senha e, ao lado, para onde ir. */
-.now {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 2.4fr) minmax(0, 1fr);
-  container-type: size;
-  background: var(--placa);
-}
-.now[data-estado="chamando"] {
-  background: var(--tinta);
-  color: var(--placa);
-}
-.now[data-estado="apagada"] {
-  background: var(--apagado);
-  color: #5e5e5a;
-}
-.where {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 0.6em;
-  margin: calc(var(--u) * 3) 0;
-  border-left: calc(var(--u) * 0.3) dashed currentColor;
-  font-size: min(calc(var(--u) * 5.4), 16cqh);
-  font-weight: 800;
-  line-height: 1;
-}
-.where strong {
-  font-size: 3.4em;
-}
-
 .counters {
   grid-row: 3;
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -142,6 +113,16 @@
 .counters li > strong {
   font-size: calc(var(--u) * 3.1 * var(--t));
 }
+/* Chamada nova que não coube na área grande: invertida. */
+.counters li[data-nova="true"] {
+  background: var(--placa);
+  color: var(--tinta);
+}
+.counters li[data-nova="true"] > span {
+  background: var(--tinta);
+  color: var(--placa);
+  outline: calc(var(--u) * 0.2) solid var(--placa);
+}
 .screen[data-estado="chamando"] .counters {
   box-shadow: 0 calc(var(--u) * -0.4) 0 var(--placa);
 }
@@ -160,7 +141,7 @@
   color: var(--papel);
 }
 /* Na chamada a placa vira preta: a linha separa a placa das próximas. */
-.screen[data-estado="chamando"] .now + .next {
+.screen[data-estado="chamando"] ul + .next {
   box-shadow: 0 calc(var(--u) * -0.4) 0 var(--placa);
 }
 .next h2 {
@@ -227,22 +208,6 @@
   }
   .message p {
     font-size: calc(var(--u) * 9);
-  }
-  .now {
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
-  }
-  .where {
-    grid-auto-flow: column;
-    align-items: center;
-    justify-content: center;
-    gap: calc(var(--u) * 2);
-    margin: 0 calc(var(--u) * 3);
-    padding: calc(var(--u) * 2.5) 0;
-    border-top: calc(var(--u) * 0.3) dashed currentColor;
-    border-left: 0;
-  }
-  .where strong {
-    font-size: 1.7em;
   }
   .counters {
     grid-template-columns: minmax(0, 1fr);

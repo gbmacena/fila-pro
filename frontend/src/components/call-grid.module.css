@@ -1,0 +1,83 @@
+/* Usa a unidade --u da tela pública. */
+.grid {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  gap: calc(var(--u) * 0.4);
+  min-height: 0;
+  background: var(--placa);
+}
+.grid[data-estado="chamando"] {
+  --fundo: var(--tinta);
+  color: var(--placa);
+}
+.grid[data-estado="apagada"] {
+  --fundo: var(--apagado);
+  background: var(--tinta);
+  color: #5e5e5a;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .grid[data-total="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .grid[data-total="2"] {
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+.grid[data-total="3"],
+.grid[data-total="4"] {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+.grid[data-total="3"] .call:last-child {
+  grid-column: span 2;
+}
+
+/* A senha em cima e, embaixo, para onde ir. */
+.call {
+  container-type: size;
+  background: var(--fundo, var(--placa));
+}
+.body {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100%;
+}
+.where {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  margin: 0 calc(var(--u) * 2);
+  padding: 0.45em 0;
+  border-top: calc(var(--u) * 0.3) dashed currentColor;
+  font-size: min(9cqw, 15cqh);
+  font-weight: 800;
+  line-height: 1;
+}
+.where strong {
+  font-size: 1.5em;
+}
+
+/* Espaço largo e baixo: o balcão vai para o lado, do tamanho que se lê de longe. */
+@container (min-aspect-ratio: 2/1) {
+  .body {
+    padding: 4cqh 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 2.4fr) minmax(0, 1fr);
+  }
+  .where {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.5em;
+    margin: 5cqh 0;
+    padding: 0;
+    border-top: 0;
+    border-left: calc(var(--u) * 0.3) dashed currentColor;
+    font-size: min(5.4cqw, 16cqh);
+  }
+  .where strong {
+    font-size: 3.4em;
+  }
+}

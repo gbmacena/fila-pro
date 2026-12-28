@@ -1,65 +1,56 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { WifiOff } from "lucide-react";
-import { Plate } from "@/components/plate";
+import { CallGrid } from "@/components/call-grid";
+import { arrangeCalls, trackCalls, type CallTimes } from "@/lib/panel-calls";
 import { openSocket, type ConnectionStatus } from "@/services/socket";
 import type { PanelState } from "@/types";
 import { cn } from "@/lib/utils";
 import styles from "./panel.module.css";
 
-/* Tempo em que a placa fica invertida depois de uma chamada. */
-const CALL_HIGHLIGHT_MS = 8000;
-
-/* Cada chamada é única: a mesma senha chamada de novo também é novidade. */
-const callKey = ({ counter, code, callCount }: PanelState["calls"][number]) =>
-  `${counter} ${code} ${callCount}`;
-
 export default function PublicPanel() {
   const params = useParams();
   const userId = params.userId as string;
   const [queue, setQueue] = useState<PanelState | null>(null);
+  const [times, setTimes] = useState<CallTimes | null>(null);
+  const [now, setNow] = useState(0);
   const [connection, setConnection] = useState<ConnectionStatus>("connecting");
-  const [justCalled, setJustCalled] = useState(false);
-  const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!userId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const close = openSocket({
+    return openSocket({
       auth: () => ({ userId }),
       onStatus: setConnection,
       on: {
         publicQueueUpdate: (data: PanelState) => {
-          const keys = data.calls.map(callKey);
-          // O primeiro estado recebido não é uma chamada: as senhas já estavam lá.
-          const isNew = keys.some((key) => seen.current?.has(key) === false);
-          if (isNew || data.calls.length === 0) {
-            clearTimeout(timer);
-            setJustCalled(isNew);
-          }
-          if (isNew) {
-            timer = setTimeout(() => setJustCalled(false), CALL_HIGHLIGHT_MS);
-          }
-          seen.current = new Set(keys);
+          const received = Date.now();
+          setNow(received);
+          setTimes((known) => trackCalls(known, data.calls, received));
           setQueue(data);
         },
       },
     });
-
-    return () => {
-      clearTimeout(timer);
-      close();
-    };
   }, [userId]);
 
+  const { isCalling, recent, large, small, nextChange } = arrangeCalls(
+    queue?.calls ?? [],
+    times ?? {},
+    now,
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(nextChange)) return;
+    const timer = setTimeout(() => setNow(nextChange), nextChange - Date.now());
+    return () => clearTimeout(timer);
+  }, [nextChange]);
+
   const isLost = connection === "reconnecting" || connection === "refused";
-  const [current, ...others] = queue?.calls ?? [];
+  const current = large[0];
   const next = queue?.next ?? [];
   const total = queue?.total ?? 0;
-  const state = isLost ? "apagada" : justCalled ? "chamando" : "normal";
+  const state = isLost ? "apagada" : isCalling ? "chamando" : "normal";
 
   const isEmpty = !current && total === 0;
 
@@ -67,10 +58,10 @@ export default function PublicPanel() {
   let message = "Conectando à fila";
   if (isLost) {
     message = "Aguarde o atendente";
-  } else if (justCalled) {
+  } else if (isCalling) {
     label = "Chamando agora";
   } else if (current) {
-    label = others.length > 0 ? "Última chamada" : "Senha atual";
+    label = small.length > 0 ? "Última chamada" : "Senha atual";
   } else if (queue) {
     label = "Nenhuma chamada agora";
     message = isEmpty ? "Ninguém na fila" : "Aguarde a próxima chamada";
@@ -82,8 +73,12 @@ export default function PublicPanel() {
         {isLost
           ? "Sem conexão. Confirme sua senha com o atendente."
           : current
-            ? justCalled
-              ? `Senha ${current.code}, balcão ${current.counter}. É a sua vez.`
+            ? isCalling
+              ? recent
+                  .map(
+                    ({ code, counter }) => `Senha ${code}, balcão ${counter}.`,
+                  )
+                  .join(" ")
               : `${label}: ${current.code}, balcão ${current.counter}.`
             : `${message}.`}
       </p>
@@ -100,37 +95,29 @@ export default function PublicPanel() {
         ) : (
           <>
             <h1>{label}</h1>
-            {justCalled && <p>É a sua vez</p>}
+            {isCalling && <p>É a sua vez</p>}
           </>
         )}
       </header>
 
       {current ? (
-        <div className={styles.now} data-estado={state}>
-          {/* A chave refaz a subida do número quando a mesma senha é chamada de novo. */}
-          <Plate key={callKey(current)} code={current.code} state={state} />
-          <p className={styles.where}>
-            Balcão <strong className="num">{current.counter}</strong>
-          </p>
-        </div>
+        <CallGrid calls={large} state={state} />
       ) : (
         <div className={styles.message} data-estado={state}>
           <p>{message}</p>
         </div>
       )}
 
-      {others.length > 0 && (
+      {small.length > 0 && (
         <section className={styles.counters} aria-label="Outros balcões">
           <h2>Nos balcões</h2>
           <ul>
-            {[...others]
-              .sort((a, b) => a.counter - b.counter)
-              .map((call) => (
-                <li key={call.counter}>
-                  <span className="num">{call.counter}</span>
-                  <strong className="num">{call.code}</strong>
-                </li>
-              ))}
+            {small.map((call) => (
+              <li key={call.counter} data-nova={call.isNew}>
+                <span className="num">{call.counter}</span>
+                <strong className="num">{call.code}</strong>
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -146,7 +133,7 @@ export default function PublicPanel() {
             className={cn(
               "tira tira-deitada",
               styles.strip,
-              justCalled && styles.advance,
+              isCalling && styles.advance,
             )}
           >
             {next.map((ticket) => (
