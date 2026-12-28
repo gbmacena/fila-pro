@@ -9,12 +9,19 @@ import {
 import { queueDay } from '../common/queue-day';
 import { CounterPresence } from './counter-presence';
 import { COUNTER_SELECT, CounterView, toCounterView } from './counter-view';
-import type { PanelStateDto, StaffStateDto } from './dto/queue.dto';
+import type {
+  PanelStateDto,
+  StaffStateDto,
+  TicketViewDto,
+} from './dto/queue.dto';
 import { aheadOf, QUEUE_ORDER } from './queue-order';
 
 const STAFF_NEXT_LIMIT = 20;
 const NO_SHOW_LIMIT = 20;
 const PANEL_NEXT_LIMIT = 5;
+
+// 16 bytes em base64url.
+const PUBLIC_TOKEN = /^[\w-]{22}$/;
 
 // Só leitura. Quem muda a fila é o CountersService e o TicketsService.
 @Injectable()
@@ -107,6 +114,66 @@ export class QueueService {
       this.logger.error('A posição falhou', (error as Error)?.stack);
       return { position: null, estimatedWait: null };
     }
+  }
+
+  // De quem é a senha deste endereço. Fora do formato, nem vai ao banco.
+  async findByPublicToken(publicToken: unknown) {
+    if (typeof publicToken !== 'string' || !PUBLIC_TOKEN.test(publicToken)) {
+      return null;
+    }
+    return this.prisma.ticket.findUnique({
+      where: { publicToken },
+      select: { id: true, userId: true },
+    });
+  }
+
+  // O que cada celular mostra. Uma leitura da fila serve para todos.
+  async getTicketViews(
+    userId: string,
+    ids: string[],
+  ): Promise<Map<string, TicketViewDto>> {
+    const day = queueDay();
+    const [tickets, waiting, openCounters, finished] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.ticket.findMany({
+            where: { userId, id: { in: ids } },
+            include: { counter: { select: { number: true } } },
+          }),
+          this.prisma.ticket.findMany({
+            where: { status: 'WAITING', userId, day },
+            orderBy: QUEUE_ORDER,
+            select: { id: true },
+          }),
+          this.prisma.counter.count({ where: { userId, active: true } }),
+          this.lastFinished(userId),
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
+    const averageTime = averageMinutes(finished);
+    const positions = new Map(waiting.map(({ id }, index) => [id, index + 1]));
+
+    // Campo a campo, como na tela pública.
+    return new Map(
+      tickets.map((ticket) => {
+        const status = ticket.day === day ? ticket.status : 'EXPIRED';
+        const position = positions.get(ticket.id) ?? null;
+        return [
+          ticket.id,
+          {
+            code: ticket.code,
+            priority: ticket.priority,
+            status,
+            position,
+            estimatedWait:
+              position && estimateWait(position, openCounters, averageTime),
+            counter:
+              status === 'CALLING' ? (ticket.counter?.number ?? null) : null,
+            callCount: ticket.callCount,
+          },
+        ];
+      }),
+    );
   }
 
   private lastFinished(userId: string) {

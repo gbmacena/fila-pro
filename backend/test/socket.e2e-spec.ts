@@ -11,6 +11,7 @@ import {
 const EVENTS = [
   'queueUpdate',
   'publicQueueUpdate',
+  'ticketUpdate',
   'counterBusy',
   'counterTaken',
 ];
@@ -75,6 +76,115 @@ describe('Tempo real (e2e)', () => {
     expect(events(tv)).toEqual(['publicQueueUpdate']);
     expect(spy.received).toHaveLength(1);
     expect(spy.received[0].state.total).toBe(0);
+  });
+
+  it('TV e celulares recebem só os campos públicos, e cada celular só a sua senha', async () => {
+    const { userId, token, counterIds } = await createAccount(t, 2);
+    const http = client(t.url, token);
+    const issue = async (priority = false) =>
+      (await http.post('/tickets', { priority })).body.data as {
+        code: string;
+        publicToken: string;
+      };
+    const [first, second] = [await issue(), await issue()];
+    const desk = connect({ token });
+    const tv = connect({ userId });
+    const phone = connect({ ticketToken: first.publicToken });
+    const other = connect({ ticketToken: second.publicToken });
+    await until(() =>
+      [desk, tv, phone, other].every(({ received }) => received.length === 1),
+    );
+    const last = (screen: typeof desk) => screen.received.at(-1)!.state;
+    expect(last(other)).toEqual({
+      code: 'A002',
+      priority: false,
+      status: 'WAITING',
+      position: 2,
+      estimatedWait: 3,
+      counter: null,
+      callCount: 0,
+    });
+
+    // Uma preferencial passa na frente, depois os dois balcões chamam.
+    await issue(true);
+    await until(() => last(other).position === 3);
+    await http.post(`/counters/${counterIds[0]}/call-next`, { version: 0 });
+    await http.post(`/counters/${counterIds[1]}/call-next`, { version: 0 });
+    await until(() => last(phone).status === 'CALLING');
+    expect(last(phone)).toEqual({
+      code: 'A001',
+      priority: false,
+      status: 'CALLING',
+      position: null,
+      estimatedWait: null,
+      counter: 2,
+      callCount: 1,
+    });
+    await http.post(`/counters/${counterIds[1]}/no-show`, { version: 1 });
+    await until(() => last(phone).status === 'NO_SHOW');
+    expect(last(phone).counter).toBeNull();
+    await quiet();
+
+    const keys = (value: object) => Object.keys(value).sort();
+    for (const { event, state } of tv.received) {
+      expect(event).toBe('publicQueueUpdate');
+      expect(keys(state)).toEqual(['calls', 'next', 'total']);
+      for (const call of state.calls as object[]) {
+        expect(keys(call)).toEqual(['callCount', 'code', 'counter']);
+      }
+      for (const next of state.next as object[]) {
+        expect(keys(next)).toEqual(['code']);
+      }
+    }
+    for (const [screen, code] of [
+      [phone, 'A001'],
+      [other, 'A002'],
+    ] as const) {
+      for (const { event, state } of screen.received) {
+        expect(event).toBe('ticketUpdate');
+        expect(state.code).toBe(code);
+        expect(keys(state)).toEqual([
+          'callCount',
+          'code',
+          'counter',
+          'estimatedWait',
+          'position',
+          'priority',
+          'status',
+        ]);
+      }
+    }
+
+    // E no texto inteiro nada que identifique a conta, as senhas ou o painel.
+    const ids = (await t.prisma.ticket.findMany()).map(({ id }) => id);
+    const secrets = [
+      userId,
+      ...counterIds,
+      ...ids,
+      first.publicToken,
+      second.publicToken,
+      'version',
+      'noShows',
+    ];
+    const text = JSON.stringify([tv, phone, other].map((s) => s.received));
+    expect(secrets.filter((secret) => text.includes(secret))).toEqual([]);
+    // Nem o painel recebe o segredo do celular.
+    const deskText = JSON.stringify(desk.received);
+    expect(deskText).not.toContain(first.publicToken);
+  });
+
+  it('senha de outro dia: o celular recebe que ela acabou', async () => {
+    const { userId } = await createAccount(t);
+    const publicToken = 'a'.repeat(22);
+    await t.prisma.ticket.create({
+      data: { code: 'A001', number: 1, day: '2020-01-01', userId, publicToken },
+    });
+    const phone = connect({ ticketToken: publicToken });
+    await until(() => phone.received.length === 1);
+    expect(phone.received[0].state).toMatchObject({
+      status: 'EXPIRED',
+      position: null,
+    });
   });
 
   it('quem conecta recebe o estado, e ninguém mais é avisado', async () => {
@@ -185,7 +295,13 @@ describe('Tempo real (e2e)', () => {
   });
 
   it('desconecta quem não se identifica', async () => {
-    for (const auth of [{}, { userId: { not: '' } }, { token: 'abc' }]) {
+    for (const auth of [
+      {},
+      { userId: { not: '' } },
+      { token: 'abc' },
+      { ticketToken: 'b'.repeat(22) },
+      { ticketToken: { not: '' } },
+    ]) {
       const { socket, received } = connect(auth);
       await until(() => socket.active === false && socket.disconnected);
       expect(received).toHaveLength(0);

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Server, Socket } from 'socket.io';
-import { QueuePublisher } from './queue.publisher';
+import { Audience, QueuePublisher } from './queue.publisher';
 import { QueueService } from './queue.service';
 
 const ACCOUNT = 'conta-1';
@@ -9,11 +9,13 @@ describe('QueuePublisher', () => {
   let getSnapshot: jest.Mock;
   let emit: jest.Mock;
   let publisher: QueuePublisher;
+  let getTicketViews: jest.Mock;
+  let phones: { data: { ticketId: string }; emit: jest.Mock }[];
 
   const flush = () => jest.advanceTimersByTimeAsync(0);
-  const newcomer = () => {
-    const client = { emit: jest.fn(), disconnect: jest.fn() };
-    publisher.welcome(ACCOUNT, client as unknown as Socket, 'panel');
+  const newcomer = (audience: Audience = 'panel', data = {}) => {
+    const client = { data, emit: jest.fn(), disconnect: jest.fn() };
+    publisher.welcome(ACCOUNT, client as unknown as Socket, audience);
     return client;
   };
   // Cada leitura fica aberta até o teste responder.
@@ -33,11 +35,20 @@ describe('QueuePublisher', () => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     getSnapshot = jest.fn().mockResolvedValue({ staff: {}, panel: {} });
     emit = jest.fn();
-    publisher = new QueuePublisher({ getSnapshot } as unknown as QueueService);
+    phones = [];
+    // A leitura devolve só as senhas pedidas.
+    getTicketViews = jest.fn((_, ids: string[]) =>
+      Promise.resolve(new Map(ids.map((id) => [id, { code: id }]))),
+    );
+    publisher = new QueuePublisher({
+      getSnapshot,
+      getTicketViews,
+    } as unknown as QueueService);
     publisher.attach({
       to: (room: string) => ({
         emit: (event: string, state: unknown) => emit(room, event, state),
       }),
+      in: () => ({ fetchSockets: () => Promise.resolve(phones) }),
     } as unknown as Server);
   });
 
@@ -98,6 +109,38 @@ describe('QueuePublisher', () => {
       expect(client.emit).toHaveBeenCalledTimes(1);
     }
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('cada celular recebe só a senha dele, numa leitura só', async () => {
+    const phone = (ticketId: string) => ({
+      data: { ticketId },
+      emit: jest.fn(),
+    });
+    phones = [phone('A001'), phone('A002')];
+
+    publisher.notify(ACCOUNT);
+    await flush();
+
+    expect(getTicketViews).toHaveBeenCalledTimes(1);
+    expect(phones.map(({ emit }) => emit.mock.calls)).toEqual([
+      [['ticketUpdate', { code: 'A001' }]],
+      [['ticketUpdate', { code: 'A002' }]],
+    ]);
+  });
+
+  it('sem celular conectado, não lê as senhas', async () => {
+    publisher.notify(ACCOUNT);
+    await flush();
+    expect(getTicketViews).not.toHaveBeenCalled();
+  });
+
+  it('celular que chega recebe a senha, sem ler o estado do painel', async () => {
+    const client = newcomer('phones', { ticketId: 'A003' });
+    await flush();
+    expect(client.emit.mock.calls).toEqual([
+      ['ticketUpdate', { code: 'A003' }],
+    ]);
+    expect(getSnapshot).not.toHaveBeenCalled();
   });
 
   it('falha ao ler não lança e tenta de novo', async () => {

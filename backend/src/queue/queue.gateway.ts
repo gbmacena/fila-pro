@@ -10,7 +10,8 @@ import { JwtService } from '@nestjs/jwt';
 import { CORS_ORIGINS, QueueEvents } from '../common/constants/app.constants';
 import { PrismaService } from '../prisma/prisma.service';
 import { CounterPresence } from './counter-presence';
-import { Audience, QueuePublisher, room } from './queue.publisher';
+import { Audience, PhoneData, QueuePublisher, room } from './queue.publisher';
+import { QueueService } from './queue.service';
 
 // Guardado na conexão de quem escolheu um balcão, para liberar ao sair.
 interface Seat {
@@ -38,6 +39,7 @@ export class QueueGateway
     private readonly presence: CounterPresence,
     private readonly jwtService: JwtService,
     private readonly prisma: PrismaService,
+    private readonly queue: QueueService,
   ) {}
 
   afterInit(server: Server) {
@@ -63,8 +65,8 @@ export class QueueGateway
 
   // Falso quando não dá para saber quem é.
   private async identify(client: Socket): Promise<boolean> {
-    const { token, userId, counterId, tabId, takeOver } = client.handshake
-      .auth as Record<string, unknown>;
+    const { token, userId, ticketToken, counterId, tabId, takeOver } = client
+      .handshake.auth as Record<string, unknown>;
 
     if (token) {
       const account = this.accountOf(token);
@@ -75,6 +77,14 @@ export class QueueGateway
       }
       if (!isText(counterId) || !isText(tabId)) return false;
       return this.sit(client, account, counterId, tabId, takeOver === true);
+    }
+
+    if (ticketToken) {
+      const ticket = await this.queue.findByPublicToken(ticketToken);
+      if (!ticket) return false;
+      (client.data as PhoneData).ticketId = ticket.id;
+      this.enter(client, ticket.userId, 'phones');
+      return true;
     }
 
     if (!isText(userId)) return false;

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { queueDay } from '../common/queue-day';
 import { TICKET_NUMBER_LENGTH } from '../common/constants/app.constants';
@@ -25,6 +26,7 @@ export class TicketsService {
             number,
             code: ticketCode(number, priority),
             priority,
+            publicToken: randomBytes(16).toString('base64url'),
             day,
             userId,
           },

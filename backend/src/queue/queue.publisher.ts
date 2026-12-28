@@ -3,10 +3,15 @@ import { Server, Socket } from 'socket.io';
 import { QueueEvents } from '../common/constants/app.constants';
 import { QueueService } from './queue.service';
 
-export type Audience = 'staff' | 'panel';
+export type Audience = 'staff' | 'panel' | 'phones';
 
 export const room = (audience: Audience, userId: string) =>
   `${audience}:${userId}`;
+
+// O gateway guarda na conexão do celular qual é a senha dele.
+export interface PhoneData {
+  ticketId: string;
+}
 
 interface Newcomer {
   client: Socket;
@@ -23,6 +28,7 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000];
 const EVENT: Record<Audience, QueueEvents> = {
   staff: QueueEvents.QUEUE_UPDATE,
   panel: QueueEvents.PUBLIC_QUEUE_UPDATE,
+  phones: QueueEvents.TICKET_UPDATE,
 };
 
 /*
@@ -79,19 +85,8 @@ export class QueuePublisher implements OnModuleDestroy {
       account.newcomers = [];
 
       try {
-        const state = await this.queue.getSnapshot(userId);
+        await (dirty ? this.sendToAll(userId) : this.sendTo(userId, newcomers));
         failures = 0;
-        if (dirty) {
-          for (const audience of ['staff', 'panel'] as const) {
-            this.server
-              ?.to(room(audience, userId))
-              .emit(EVENT[audience], state[audience]);
-          }
-        } else {
-          for (const { client, audience } of newcomers) {
-            client.emit(EVENT[audience], state[audience]);
-          }
-        }
       } catch (error) {
         this.logger.error('O aviso da fila falhou', (error as Error)?.stack);
 
@@ -108,6 +103,47 @@ export class QueuePublisher implements OnModuleDestroy {
     }
 
     this.accounts.delete(userId);
+  }
+
+  private async sendToAll(userId: string) {
+    const state = await this.queue.getSnapshot(userId);
+    for (const audience of ['staff', 'panel'] as const) {
+      this.server
+        ?.to(room(audience, userId))
+        .emit(EVENT[audience], state[audience]);
+    }
+    const phones = await this.server?.in(room('phones', userId)).fetchSockets();
+    await this.sendToPhones(userId, phones ?? []);
+  }
+
+  private async sendTo(userId: string, newcomers: Newcomer[]) {
+    const phones = newcomers.filter(({ audience }) => audience === 'phones');
+    if (phones.length < newcomers.length) {
+      const state = await this.queue.getSnapshot(userId);
+      for (const { client, audience } of newcomers) {
+        if (audience !== 'phones') {
+          client.emit(EVENT[audience], state[audience]);
+        }
+      }
+    }
+    await this.sendToPhones(
+      userId,
+      phones.map(({ client }) => client),
+    );
+  }
+
+  // Cada celular recebe só a senha dele. Sem celular conectado, nada é lido.
+  private async sendToPhones(
+    userId: string,
+    phones: Pick<Socket, 'data' | 'emit'>[],
+  ) {
+    if (phones.length === 0) return;
+    const ticketOf = ({ data }: (typeof phones)[number]) =>
+      (data as PhoneData).ticketId;
+    const views = await this.queue.getTicketViews(userId, phones.map(ticketOf));
+    for (const phone of phones) {
+      phone.emit(EVENT.phones, views.get(ticketOf(phone)));
+    }
   }
 }
 

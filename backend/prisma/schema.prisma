@@ -36,20 +36,22 @@ model Counter {
 // índice único parcial "Ticket_one_calling_per_counter" (uma senha CALLING por balcão)
 // e CHECK "Ticket_calling_has_counter" (senha CALLING sempre tem balcão).
 model Ticket {
-  id         String    @id @default(cuid())
-  code       String
-  number     Int
-  priority   Boolean   @default(false)
-  day        String
-  status     Status    @default(WAITING)
-  createdAt  DateTime  @default(now())
-  calledAt   DateTime?
-  finishedAt DateTime?
-  callCount  Int       @default(0)
-  counterId  String?
-  counter    Counter?  @relation(fields: [counterId], references: [id], onDelete: NoAction)
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  code        String
+  // O segredo do endereço que abre no celular. Nulo nas senhas anteriores a ele.
+  publicToken String?   @unique
+  number      Int
+  priority    Boolean   @default(false)
+  day         String
+  status      Status    @default(WAITING)
+  createdAt   DateTime  @default(now())
+  calledAt    DateTime?
+  finishedAt  DateTime?
+  callCount   Int       @default(0)
+  counterId   String?
+  counter     Counter?  @relation(fields: [counterId], references: [id], onDelete: NoAction)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, day, code])
   @@index([userId, day, status, priority(sort: Desc), number])

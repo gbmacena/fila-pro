@@ -25,6 +25,12 @@ export class CreateTicketResponseDto {
   priority: boolean;
 
   @ApiProperty({
+    description: 'Segredo que abre a senha no celular: /s/<publicToken>',
+    example: 'kJ8s0yQd3nXbV5tLr2aZ9w',
+  })
+  publicToken: string;
+
+  @ApiProperty({
     description: 'Posição atual na fila. Nula se não deu para calcular',
     example: 3,
     nullable: true,

@@ -45,6 +45,7 @@ export class TicketsController {
     return {
       code: ticket.code,
       priority: ticket.priority,
+      publicToken: ticket.publicToken!,
       ...(await this.queueService.getWaitEstimate(ticket)),
     };
   }

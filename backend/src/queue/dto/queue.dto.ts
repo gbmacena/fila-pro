@@ -86,3 +86,53 @@ export class PanelStateDto {
   @ApiProperty({ description: 'Pessoas na fila', example: 15 })
   total: number;
 }
+
+export const TICKET_VIEW_STATUS = [
+  'WAITING',
+  'CALLING',
+  'NO_SHOW',
+  'DONE',
+  'EXPIRED',
+] as const;
+
+// O celular de quem espera. Aberto a quem tiver o endereço: nada além disto pode sair.
+export class TicketViewDto {
+  @ApiProperty({ example: 'A012' })
+  code: string;
+
+  @ApiProperty({ description: 'Senha preferencial' })
+  priority: boolean;
+
+  @ApiProperty({
+    enum: TICKET_VIEW_STATUS,
+    description: 'EXPIRED é senha de outro dia',
+  })
+  status: (typeof TICKET_VIEW_STATUS)[number];
+
+  @ApiProperty({
+    description: 'Só em WAITING',
+    example: 4,
+    type: Number,
+    nullable: true,
+  })
+  position: number | null;
+
+  @ApiProperty({
+    description: 'Em minutos. Só em WAITING',
+    example: 6,
+    type: Number,
+    nullable: true,
+  })
+  estimatedWait: number | null;
+
+  @ApiProperty({
+    description: 'Número do balcão. Só em CALLING',
+    example: 2,
+    type: Number,
+    nullable: true,
+  })
+  counter: number | null;
+
+  @ApiProperty({ description: 'Quantas vezes foi chamada', example: 1 })
+  callCount: number;
+}
