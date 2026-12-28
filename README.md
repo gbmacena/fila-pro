@@ -166,7 +166,7 @@ O site abre em `http://localhost:3000` e a documentação da API em `http://loca
 API_PORT=4001 WEB_PORT=4000 docker compose up --build
 ```
 
-Para testar, crie uma conta, abra a tela pública em outra janela e gere senhas pelo painel ou em `/queue-entry`. `docker compose down -v` encerra e apaga os dados.
+Para testar, crie uma conta, abra a tela pública em outra janela e gere senhas pelo painel ou por "Retirar senha", no topo dele. `docker compose down -v` encerra e apaga os dados.
 
 ### Sem Docker
 

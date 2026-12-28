@@ -439,4 +439,10 @@ describe("Painel do balcão", () => {
       );
     });
   });
+
+  it("o painel leva à tela onde a pessoa retira a senha", async () => {
+    render(<DashboardPage />);
+    const link = await screen.findByRole("link", { name: /Retirar senha/ });
+    expect(link).toHaveAttribute("href", "/queue-entry");
+  });
 });

@@ -325,6 +325,15 @@
     display: none;
   }
 }
+@media (max-width: 760px) {
+  .live span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 640px) {
   .tv {
     display: none;
@@ -362,12 +371,5 @@
   .actions > :global(.aviso),
   .checking {
     order: -2;
-  }
-  .live span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }

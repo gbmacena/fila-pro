@@ -95,6 +95,15 @@ function Dashboard() {
           )}
           <a
             className={`link ${styles.tv}`}
+            href="/queue-entry"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Retirar senha
+            <span className="sr-only"> (abre em outra aba)</span>
+          </a>
+          <a
+            className={`link ${styles.tv}`}
             href={`/public-panel/${user?.id}`}
             target="_blank"
             rel="noopener noreferrer"
