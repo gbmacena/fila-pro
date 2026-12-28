@@ -139,6 +139,14 @@
   justify-content: space-between;
   gap: 0 var(--e-2);
 }
+.issuedRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.issuedRow button {
+  min-height: 2.5rem;
+}
 .issued {
   min-height: 2.5rem;
   line-height: 2.5rem;

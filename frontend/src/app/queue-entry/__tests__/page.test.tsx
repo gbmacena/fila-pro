@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ticketService } from "@/services/tickets";
 import QueueEntry from "../page";
@@ -8,6 +8,9 @@ jest.mock("@/services/tickets", () => ({
 }));
 
 const createTicket = jest.mocked(ticketService.createTicket);
+
+/* O bilhete na tela. O de papel tem o mesmo número, mas só aparece ao imprimir. */
+const onScreen = async () => within(await screen.findByRole("status"));
 
 const takeTicket = async () => {
   render(<QueueEntry />);
@@ -29,7 +32,7 @@ describe("Entrada na fila", () => {
     });
     await takeTicket();
 
-    expect(await screen.findByText("A012")).toBeInTheDocument();
+    expect((await onScreen()).getByText("A012")).toBeInTheDocument();
     expect(screen.getByText("6 minutos")).toBeInTheDocument();
   });
 
@@ -43,8 +46,30 @@ describe("Entrada na fila", () => {
     });
     await takeTicket();
 
-    expect(await screen.findByText("A012")).toBeInTheDocument();
+    expect((await onScreen()).getByText("A012")).toBeInTheDocument();
     expect(screen.queryByText("Posição na fila")).not.toBeInTheDocument();
+  });
+
+  it("imprime o bilhete com número, tipo, QR code e endereço", async () => {
+    createTicket.mockResolvedValue({
+      code: "P003",
+      priority: true,
+      publicToken: "segredo",
+      position: 2,
+      estimatedWait: 3,
+    });
+    window.print = jest.fn();
+    await takeTicket();
+    const button = (await onScreen()).getByRole("button", { name: "Imprimir" });
+
+    const slip = screen.getByText("Senha preferencial").parentElement!;
+    expect(slip.parentElement).toBe(document.body);
+    expect(within(slip).getByText("P003")).toBeInTheDocument();
+    expect(within(slip).getByText("localhost/s/segredo")).toBeInTheDocument();
+    expect(within(slip).getByTitle(/QR code/)).toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(window.print).toHaveBeenCalledTimes(1);
   });
 
   it("tira senha preferencial", async () => {
@@ -80,13 +105,15 @@ describe("Entrada na fila", () => {
       screen.getByRole("button", { name: "Gerar minha senha" }).click(),
     );
 
-    expect(screen.getByRole("img", { name: /QR code/ })).toBeInTheDocument();
+    expect(
+      (await onScreen()).getByRole("img", { name: /QR code/ }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Abrir neste aparelho" }),
     ).toHaveAttribute("href", "http://localhost/s/segredo");
 
     act(() => jest.advanceTimersByTime(44_000));
-    expect(screen.getByText("A012")).toBeInTheDocument();
+    expect(screen.getAllByText("A012")).not.toHaveLength(0);
     act(() => jest.advanceTimersByTime(1000));
     expect(screen.queryByText("A012")).not.toBeInTheDocument();
     jest.useRealTimers();

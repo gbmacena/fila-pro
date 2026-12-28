@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { CounterView, StaffState } from "@/types";
 import { NoShows } from "@/components/no-shows";
 import { Plate } from "@/components/plate";
+import { TicketSlip } from "@/components/ticket-slip";
 import { Button } from "@/components/ui/button";
 import { useCounterActions } from "@/hooks/useCounterActions";
 import type { SeatConflict, useQueueState } from "@/hooks/useQueueState";
@@ -262,17 +263,31 @@ export function Desk({
               </div>
             )}
             <div className={styles.notes}>
-              <p className={styles.issued} role="status">
-                {ticket ? (
+              <div className={styles.issuedRow}>
+                <p className={styles.issued} role="status">
+                  {ticket ? (
+                    <>
+                      <strong>{ticket.code}</strong> gerada.
+                    </>
+                  ) : skipped ? (
+                    `${skipped.code} saiu da fila. Ela está em Não vieram.`
+                  ) : (
+                    `Senha nova entra como ${total + 1}ª da fila.`
+                  )}
+                </p>
+                {ticket && (
                   <>
-                    <strong>{ticket.code}</strong> gerada. Avise a pessoa.
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => window.print()}
+                    >
+                      Imprimir
+                    </button>
+                    <TicketSlip key={ticket.publicToken} ticket={ticket} />
                   </>
-                ) : skipped ? (
-                  `${skipped.code} saiu da fila. Ela está em Não vieram.`
-                ) : (
-                  `Senha nova entra como ${total + 1}ª da fila.`
                 )}
-              </p>
+              </div>
               <p className={styles.hint}>
                 {canCall ? (
                   <>

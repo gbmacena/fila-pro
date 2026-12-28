@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { TicketQr, ticketUrl } from "@/components/ticket-qr";
+import { TicketSlip } from "@/components/ticket-slip";
 import { Button } from "@/components/ui/button";
 import { ticketService } from "@/services/tickets";
 import { TicketResponse } from "@/types";
@@ -114,14 +115,23 @@ export default function QueueEntry() {
             <a className="link lg:hidden" href={ticketUrl(ticket.publicToken)}>
               Abrir neste aparelho
             </a>
-            <Button
-              variant="outline"
-              size="lg"
-              className="mt-4 w-full"
-              onClick={() => setTicket(null)}
-            >
-              Retirar outra senha
-            </Button>
+            <div className="mt-4 grid gap-3">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => window.print()}
+              >
+                Imprimir
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setTicket(null)}
+              >
+                Retirar outra senha
+              </Button>
+            </div>
+            <TicketSlip key={ticket.publicToken} ticket={ticket} />
           </div>
         ) : (
           <div className="bilhetao">
