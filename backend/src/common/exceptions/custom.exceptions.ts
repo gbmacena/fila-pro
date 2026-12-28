@@ -26,6 +26,8 @@ export const CONFLICT_MESSAGES = {
   COUNTER_LIMIT: 'O limite é de 20 balcões.',
   QUEUE_EMPTY: 'Não há ninguém na fila para chamar.',
   NO_CURRENT_TICKET: 'Nenhuma senha em atendimento neste balcão.',
+  TICKET_EXPIRED: 'Esta senha é de outro dia. Finalize o atendimento.',
+  TICKET_NOT_CALLABLE: 'Esta senha não está mais em Não vieram.',
 } as const;
 
 export type ConflictCode = keyof typeof CONFLICT_MESSAGES;
@@ -52,6 +54,12 @@ export class QueueConflictException extends HttpException {
 export class CounterNotFoundException extends HttpException {
   constructor() {
     super('Balcão não encontrado.', HttpStatus.NOT_FOUND);
+  }
+}
+
+export class TicketNotFoundException extends HttpException {
+  constructor() {
+    super('Senha não encontrada.', HttpStatus.NOT_FOUND);
   }
 }
 

@@ -18,6 +18,25 @@ export class WaitingTicketDto {
   estimatedWait: number;
 }
 
+export class NoShowTicketDto {
+  @ApiProperty()
+  id: string;
+
+  @ApiProperty({ example: 'A003' })
+  code: string;
+
+  @ApiProperty({ description: 'Senha preferencial' })
+  priority: boolean;
+
+  @ApiProperty({
+    description: 'Última chamada',
+    type: String,
+    format: 'date-time',
+    nullable: true,
+  })
+  calledAt: Date | null;
+}
+
 export class StaffStateDto {
   @ApiProperty({ type: [CounterDto] })
   counters: CounterDto[];
@@ -30,6 +49,12 @@ export class StaffStateDto {
 
   @ApiProperty({ description: 'Atendimento médio, em minutos', example: 8 })
   averageTime: number;
+
+  @ApiProperty({
+    description: 'Quem foi chamado hoje e não veio, até 20, o último primeiro',
+    type: [NoShowTicketDto],
+  })
+  noShows: NoShowTicketDto[];
 }
 
 export class PanelCallDto {

@@ -13,6 +13,7 @@ import type { PanelStateDto, StaffStateDto } from './dto/queue.dto';
 import { aheadOf, QUEUE_ORDER } from './queue-order';
 
 const STAFF_NEXT_LIMIT = 20;
+const NO_SHOW_LIMIT = 20;
 const PANEL_NEXT_LIMIT = 5;
 
 // Só leitura. Quem muda a fila é o CountersService e o TicketsService.
@@ -31,24 +32,31 @@ export class QueueService {
   ): Promise<{ staff: StaffStateDto; panel: PanelStateDto }> {
     const day = queueDay();
     const waitingToday = { status: 'WAITING', userId, day } as const;
-    const [rows, waiting, total, finished] = await this.prisma.$transaction(
-      [
-        this.prisma.counter.findMany({
-          where: { userId },
-          orderBy: { number: 'asc' },
-          select: COUNTER_SELECT,
-        }),
-        this.prisma.ticket.findMany({
-          where: waitingToday,
-          orderBy: QUEUE_ORDER,
-          take: STAFF_NEXT_LIMIT,
-          select: { id: true, code: true, priority: true },
-        }),
-        this.prisma.ticket.count({ where: waitingToday }),
-        this.lastFinished(userId),
-      ],
-      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-    );
+    const [rows, waiting, total, finished, noShows] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.counter.findMany({
+            where: { userId },
+            orderBy: { number: 'asc' },
+            select: COUNTER_SELECT,
+          }),
+          this.prisma.ticket.findMany({
+            where: waitingToday,
+            orderBy: QUEUE_ORDER,
+            take: STAFF_NEXT_LIMIT,
+            select: { id: true, code: true, priority: true },
+          }),
+          this.prisma.ticket.count({ where: waitingToday }),
+          this.lastFinished(userId),
+          this.prisma.ticket.findMany({
+            where: { status: 'NO_SHOW', userId, day },
+            orderBy: { calledAt: 'desc' },
+            take: NO_SHOW_LIMIT,
+            select: { id: true, code: true, priority: true, calledAt: true },
+          }),
+        ],
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+      );
 
     const counters = rows.map((row) => toCounterView(row, this.presence));
     const averageTime = averageMinutes(finished);
@@ -64,6 +72,7 @@ export class QueueService {
         })),
         total,
         averageTime,
+        noShows,
       },
       // Campo a campo: a tela pública é aberta a qualquer um e não pode receber dado interno.
       panel: {

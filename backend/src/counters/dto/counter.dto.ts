@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsInt, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 import { RawValue } from '../../common/decorators/raw-value.decorator';
 import { CONFLICT_MESSAGES } from '../../common/exceptions/custom.exceptions';
 
@@ -23,6 +30,14 @@ export class UpdateCounterDto extends CounterActionDto {
   @RawValue()
   @IsBoolean({ message: 'Informe se o balcão fica ativo.' })
   active: boolean;
+}
+
+export class CallTicketDto extends CounterActionDto {
+  @ApiProperty({ description: 'Uma das senhas de `noShows`' })
+  @RawValue()
+  @IsString({ message: 'Informe a senha.' })
+  @IsNotEmpty({ message: 'Informe a senha.' })
+  ticketId: string;
 }
 
 export class CurrentTicketDto {

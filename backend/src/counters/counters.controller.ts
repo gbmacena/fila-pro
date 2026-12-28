@@ -21,6 +21,7 @@ import { UserId } from '../common/decorators/user-id.decorator';
 import { ConflictCode } from '../common/exceptions/custom.exceptions';
 import { CountersService } from './counters.service';
 import {
+  CallTicketDto,
   ConflictDto,
   CounterActionDto,
   CounterDto,
@@ -33,7 +34,10 @@ const ApiCounterAction = (summary: string, ...conflicts: ConflictCode[]) =>
     ApiOperation({ summary }),
     ApiData(200, CounterDto, { description: 'O balcão depois da ação' }),
     ApiResponse({ status: 400, description: 'Dados inválidos' }),
-    ApiResponse({ status: 404, description: 'O balcão não existe na conta' }),
+    ApiResponse({
+      status: 404,
+      description: 'O balcão ou a senha não existe na conta',
+    }),
     ApiResponse({
       status: 409,
       description: ['COUNTER_CHANGED', ...conflicts].join(', '),
@@ -95,6 +99,52 @@ export class CountersController {
     @Body() { version }: CounterActionDto,
   ) {
     return this.counters.callNext({ userId, counterId, version });
+  }
+
+  @Post(':id/call-ticket')
+  @HttpCode(200)
+  @ApiCounterAction(
+    'Chamar uma senha que não tinha vindo, finalizando a atual deste balcão',
+    'COUNTER_INACTIVE',
+    'TICKET_NOT_CALLABLE',
+  )
+  callTicket(
+    @UserId() userId: string,
+    @Param('id') counterId: string,
+    @Body() { version, ticketId }: CallTicketDto,
+  ) {
+    return this.counters.callTicket({ userId, counterId, version }, ticketId);
+  }
+
+  @Post(':id/recall')
+  @HttpCode(200)
+  @ApiCounterAction(
+    'Chamar de novo a senha atual',
+    'COUNTER_INACTIVE',
+    'NO_CURRENT_TICKET',
+    'TICKET_EXPIRED',
+  )
+  recall(
+    @UserId() userId: string,
+    @Param('id') counterId: string,
+    @Body() { version }: CounterActionDto,
+  ) {
+    return this.counters.recall({ userId, counterId, version });
+  }
+
+  @Post(':id/no-show')
+  @HttpCode(200)
+  @ApiCounterAction(
+    'A pessoa não veio: libera o balcão e guarda a senha em `noShows`',
+    'COUNTER_INACTIVE',
+    'NO_CURRENT_TICKET',
+  )
+  noShow(
+    @UserId() userId: string,
+    @Param('id') counterId: string,
+    @Body() { version }: CounterActionDto,
+  ) {
+    return this.counters.noShow({ userId, counterId, version });
   }
 
   @Post(':id/finish')

@@ -60,4 +60,5 @@ enum Status {
   WAITING
   CALLING
   DONE
+  NO_SHOW
 }

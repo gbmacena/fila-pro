@@ -4,6 +4,7 @@ import {
   CounterNotFoundException,
   DatabaseBusyException,
   QueueConflictException,
+  TicketNotFoundException,
 } from '../common/exceptions/custom.exceptions';
 import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
@@ -103,6 +104,47 @@ export class CountersService {
       // Encerra antes de chamar: o banco não aceita duas senhas abertas no balcão.
       if (current) await this.close(tx, current);
       await this.call(tx, next.id, 'WAITING', key.counterId);
+    });
+  }
+
+  // Chama quem não tinha vindo. Quem ainda espera não entra aqui: seria furar a fila.
+  callTicket(key: CounterKey, ticketId: string): Promise<CounterView> {
+    return this.withCounter(key, async (tx, current) => {
+      // Espera em vez de pular: a pessoa escolheu esta senha, e outro balcão pode ter chegado antes.
+      const [ticket] = await tx.$queryRaw<Pick<Ticket, 'status'>[]>`
+        SELECT "status" FROM "Ticket"
+        WHERE "id" = ${ticketId} AND "userId" = ${key.userId} AND "day" = ${queueDay()}
+        FOR UPDATE`;
+      if (!ticket) throw new TicketNotFoundException();
+      if (ticket.status !== 'NO_SHOW') {
+        throw new QueueConflictException('TICKET_NOT_CALLABLE');
+      }
+
+      if (current) await this.close(tx, current);
+      await this.call(tx, ticketId, 'NO_SHOW', key.counterId);
+    });
+  }
+
+  // A mesma senha outra vez. O atendimento passa a contar daqui: a pessoa ainda não tinha chegado.
+  recall(key: CounterKey): Promise<CounterView> {
+    return this.withCounter(key, async (tx, current) => {
+      if (!current) throw new QueueConflictException('NO_CURRENT_TICKET');
+      // A tela pública não mostra senha de outro dia: chamar de novo não avisaria ninguém.
+      if (current.day !== queueDay()) {
+        throw new QueueConflictException('TICKET_EXPIRED');
+      }
+      await this.call(tx, current.id, 'CALLING', key.counterId);
+    });
+  }
+
+  // Libera o balcão sem chamar ninguém. Sem `finishedAt`, a senha não entra na média.
+  noShow(key: CounterKey): Promise<CounterView> {
+    return this.withCounter(key, async (tx, current) => {
+      if (!current) throw new QueueConflictException('NO_CURRENT_TICKET');
+      await tx.ticket.update({
+        where: { id: current.id },
+        data: { status: 'NO_SHOW' },
+      });
     });
   }
 
