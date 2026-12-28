@@ -4,8 +4,6 @@ Senha e fila de atendimento em tempo real, para restaurante, clínica, oficina o
 
 [Site](https://fila-pro.vercel.app/) · [Documentação da API](https://fila-pro-backend.onrender.com/api)
 
-O site no ar ainda é a versão anterior, com um balcão só.
-
 ## Telas
 
 ### Tela pública
