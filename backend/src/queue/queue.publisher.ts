@@ -23,6 +23,7 @@ interface Account {
   newcomers: Newcomer[];
 }
 
+// Depois da última, continua de 4 em 4 segundos.
 const RETRY_DELAYS_MS = [1000, 2000, 4000];
 
 const EVENT: Record<Audience, QueueEvents> = {
@@ -90,15 +91,20 @@ export class QueuePublisher implements OnModuleDestroy {
       } catch (error) {
         this.logger.error('O aviso da fila falhou', (error as Error)?.stack);
 
+        // Uma mudança nunca é esquecida: as telas conectadas ficariam velhas sem saber.
+        account.dirty ||= dirty;
         if (failures < RETRY_DELAYS_MS.length) {
-          account.dirty ||= dirty;
           account.newcomers.unshift(...newcomers);
-          await sleep(RETRY_DELAYS_MS[failures++]);
         } else {
           // Sem o estado inicial a tela ficaria parada; ao cair, ela tenta de novo.
-          failures = 0;
           for (const { client } of newcomers) client.disconnect();
+          if (!account.dirty) {
+            failures = 0;
+            continue;
+          }
         }
+        await sleep(RETRY_DELAYS_MS[failures] ?? RETRY_DELAYS_MS.at(-1));
+        failures++;
       }
     }
 

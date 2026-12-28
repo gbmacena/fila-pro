@@ -154,7 +154,23 @@ describe('QueuePublisher', () => {
     expect(emit).toHaveBeenCalledTimes(2);
   });
 
-  it('desiste depois de 1, 2 e 4 segundos, desconecta quem chegou e volta no próximo aviso', async () => {
+  it('banco fora por muito tempo: o aviso chega sozinho quando ele volta', async () => {
+    getSnapshot.mockRejectedValue(new Error('database down'));
+    publisher.notify(ACCOUNT);
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(emit).not.toHaveBeenCalled();
+
+    getSnapshot.mockResolvedValue({ staff: {}, panel: {} });
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(emit).toHaveBeenCalledTimes(2);
+
+    // Entregue, para de ler.
+    const reads = getSnapshot.mock.calls.length;
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(getSnapshot).toHaveBeenCalledTimes(reads);
+  });
+
+  it('quem chega com o banco fora é desconectado depois de 1, 2 e 4 segundos, e o próximo aviso sai', async () => {
     getSnapshot.mockRejectedValue(new Error('database down'));
     const client = newcomer();
 
