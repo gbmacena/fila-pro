@@ -122,7 +122,7 @@ A numeração recomeça a cada dia, seja qual for o fuso do servidor. Quem ainda
 | A resposta da chamada se perde | O painel lê a fila antes de liberar os botões. Se a chamada valeu, mostra a senha; se não, pede para tentar de novo |
 | Dois balcões disputam a última senha | Um chama, o outro recebe "Não há ninguém na fila" e mantém a senha que já atendia |
 | O balcão já está aberto em outra tela | O painel avisa e deixa assumir |
-| A internet da TV cai | A placa fica cinza, pede para confirmar a senha com o atendente e a tela tenta reconectar até conseguir |
+| A internet da TV cai | A placa fica cinza, a tela pede para confirmar a senha com o atendente e tenta reconectar até conseguir |
 | Uma ação do balcão passa de 5 segundos no banco | A API desfaz tudo e responde 503 |
 | O banco fica fora na hora do aviso | A API tenta de novo até conseguir enviar |
 
