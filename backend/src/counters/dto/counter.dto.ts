@@ -63,6 +63,9 @@ export class CounterDto {
   @ApiProperty({ description: 'Soma 1 a cada ação', example: 7 })
   version: number;
 
+  @ApiProperty({ description: 'Há uma tela conectada neste balcão' })
+  inUse: boolean;
+
   @ApiProperty({ type: CurrentTicketDto, nullable: true })
   current: CurrentTicketDto | null;
 }

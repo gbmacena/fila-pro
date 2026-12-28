@@ -1,22 +1,32 @@
 import { Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
+import { PrismaService } from '../prisma/prisma.service';
+import { CounterPresence } from './counter-presence';
 import { QueueGateway } from './queue.gateway';
 import { QueuePublisher } from './queue.publisher';
 
 describe('QueueGateway', () => {
   const welcome = jest.fn();
+  const notify = jest.fn();
+  const findFirst = jest.fn();
   const jwt = new JwtService({ secret: 'segredo' });
   const gateway = new QueueGateway(
-    { welcome } as unknown as QueuePublisher,
+    { welcome, notify } as unknown as QueuePublisher,
+    new CounterPresence(),
     jwt,
+    { counter: { findFirst } } as unknown as PrismaService,
   );
-  const connect = (auth: Record<string, unknown>) => {
+
+  const connect = async (auth: Record<string, unknown>, connected = true) => {
     const client = {
       handshake: { auth },
+      connected,
+      data: {},
+      emit: jest.fn(),
       join: jest.fn(),
       disconnect: jest.fn(),
     };
-    gateway.handleConnection(client as unknown as Socket);
+    await gateway.handleConnection(client as unknown as Socket);
     return client;
   };
 
@@ -26,22 +36,36 @@ describe('QueueGateway', () => {
     ['userId que não é texto', { userId: { not: '' } }],
     ['token inválido', { token: 'abc' }],
     ['token que não é texto', { token: { not: '' } }],
+    ['balcão sem a aba', { token: jwt.sign({ sub: 'c' }), counterId: 'b' }],
     ['nada', {}],
-  ])('desconecta: %s', (_, auth) => {
-    const client = connect(auth);
+  ])('desconecta: %s', async (_, auth) => {
+    const client = await connect(auth);
 
     expect(client.disconnect).toHaveBeenCalled();
     expect(client.join).not.toHaveBeenCalled();
     expect(welcome).not.toHaveBeenCalled();
   });
 
-  it('separa o painel da tela pública', () => {
-    const desk = connect({ token: jwt.sign({ sub: 'conta-1' }) });
+  it('separa o painel da tela pública', async () => {
+    const desk = await connect({ token: jwt.sign({ sub: 'conta-1' }) });
     expect(desk.join).toHaveBeenCalledWith('staff:conta-1');
     expect(welcome).toHaveBeenLastCalledWith('conta-1', desk, 'staff');
 
-    const tv = connect({ userId: 'conta-1' });
+    const tv = await connect({ userId: 'conta-1' });
     expect(tv.join).toHaveBeenCalledWith('panel:conta-1');
     expect(welcome).toHaveBeenLastCalledWith('conta-1', tv, 'panel');
+  });
+
+  it('quem cai durante a consulta não ocupa o balcão', async () => {
+    findFirst.mockResolvedValue({ number: 1 });
+    const auth = { token: jwt.sign({ sub: 'c' }), counterId: 'b', tabId: 'x' };
+
+    await connect(auth, false);
+    const next = await connect({ ...auth, tabId: 'y' });
+
+    expect(next.emit).not.toHaveBeenCalledWith(
+      'counterBusy',
+      expect.anything(),
+    );
   });
 });

@@ -7,6 +7,7 @@ import {
   MAX_SERVICE_MINUTES,
 } from '../common/constants/app.constants';
 import { queueDay } from '../common/queue-day';
+import { CounterPresence } from './counter-presence';
 import { COUNTER_SELECT, CounterView, toCounterView } from './counter-view';
 import type { PanelStateDto, StaffStateDto } from './dto/queue.dto';
 import { aheadOf, QUEUE_ORDER } from './queue-order';
@@ -19,7 +20,10 @@ const PANEL_NEXT_LIMIT = 5;
 export class QueueService {
   private readonly logger = new Logger(QueueService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly presence: CounterPresence,
+  ) {}
 
   // Uma transação só: lidas em separado, uma senha poderia aparecer em duas listas ou em nenhuma.
   async getSnapshot(
@@ -46,7 +50,7 @@ export class QueueService {
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
 
-    const counters = rows.map(toCounterView);
+    const counters = rows.map((row) => toCounterView(row, this.presence));
     const averageTime = averageMinutes(finished);
     const openCounters = counters.filter(({ active }) => active).length;
 

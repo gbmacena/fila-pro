@@ -18,4 +18,6 @@ export const MAX_SERVICE_MINUTES = 120;
 export enum QueueEvents {
   QUEUE_UPDATE = 'queueUpdate',
   PUBLIC_QUEUE_UPDATE = 'publicQueueUpdate',
+  COUNTER_BUSY = 'counterBusy',
+  COUNTER_TAKEN = 'counterTaken',
 }

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { queueDay } from '../common/queue-day';
+import type { CounterPresence } from './counter-presence';
 
 // Tudo o que a CounterView precisa do banco, inclusive a senha aberta, de qualquer dia.
 export const COUNTER_SELECT = {
@@ -27,6 +28,8 @@ export interface CounterView {
   number: number;
   active: boolean;
   version: number;
+  // Há uma tela conectada neste balcão.
+  inUse: boolean;
   current: null | {
     id: string;
     code: string;
@@ -37,10 +40,14 @@ export interface CounterView {
   };
 }
 
-export function toCounterView({ tickets, ...counter }: CounterRow) {
+export function toCounterView(
+  { tickets, ...counter }: CounterRow,
+  presence: CounterPresence,
+) {
   const [open] = tickets;
   return {
     ...counter,
+    inUse: presence.isInUse(counter.id),
     current: open
       ? {
           id: open.id,

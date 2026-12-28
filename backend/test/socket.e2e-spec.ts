@@ -8,7 +8,12 @@ import {
   TestApp,
 } from './helpers';
 
-const EVENTS = ['queueUpdate', 'publicQueueUpdate'];
+const EVENTS = [
+  'queueUpdate',
+  'publicQueueUpdate',
+  'counterBusy',
+  'counterTaken',
+];
 
 describe('Tempo real (e2e)', () => {
   let t: TestApp;
@@ -109,6 +114,74 @@ describe('Tempo real (e2e)', () => {
 
     expect(res.status).toBe(201);
     expect(await t.prisma.ticket.count()).toBe(1);
+  });
+
+  describe('balcão aberto em duas telas', () => {
+    type Screen = ReturnType<typeof connect>;
+    const got = (screen: Screen, event: string) =>
+      screen.received.filter((item) => item.event === event);
+    const inUse = (screen: Screen) =>
+      (
+        got(screen, 'queueUpdate').at(-1)?.state.counters as
+          | { inUse: boolean }[]
+          | undefined
+      )?.map((counter) => counter.inUse);
+
+    it('avisa quem chega, deixa assumir e avisa quem saiu', async () => {
+      const { token, counterIds } = await createAccount(t, 2);
+      const auth = { token, counterId: counterIds[1] };
+      const about = { counterId: counterIds[1], number: 2 };
+
+      const first = connect({ ...auth, tabId: 'a' });
+      await until(() => inUse(first)?.[1] === true);
+      expect(inUse(first)).toEqual([false, true]);
+
+      const second = connect({ ...auth, tabId: 'b' });
+      await until(() => got(second, 'counterBusy').length === 1);
+      expect(got(second, 'counterBusy')[0].state).toEqual(about);
+      expect(got(first, 'counterTaken')).toHaveLength(0);
+
+      const third = connect({ ...auth, tabId: 'b', takeOver: true });
+      await until(() => got(first, 'counterTaken').length === 1);
+      expect(got(first, 'counterTaken')[0].state).toEqual(about);
+
+      // As telas que não são donas caem, e o balcão continua ocupado.
+      first.socket.disconnect();
+      second.socket.disconnect();
+      await quiet();
+      expect(inUse(third)).toEqual([false, true]);
+    });
+
+    it('recarregar a página não conta como outra tela, e fechar libera', async () => {
+      const { token, counterIds } = await createAccount(t);
+      const auth = { token, counterId: counterIds[0], tabId: 'a' };
+      const watcher = connect({ token });
+      const before = connect(auth);
+      await until(() => inUse(watcher)?.[0] === true);
+
+      const after = connect(auth);
+      await until(() => after.received.length > 0);
+      before.socket.disconnect();
+      await quiet();
+      expect(got(after, 'counterBusy')).toHaveLength(0);
+      expect(got(before, 'counterTaken')).toHaveLength(0);
+      expect(inUse(watcher)).toEqual([true]);
+
+      after.socket.disconnect();
+      await until(() => inUse(watcher)?.[0] === false);
+    });
+
+    it('balcão de outra conta desconecta', async () => {
+      const mine = await createAccount(t);
+      const other = await createAccount(t);
+      const { socket, received } = connect({
+        token: mine.token,
+        counterId: other.counterIds[0],
+        tabId: 'a',
+      });
+      await until(() => !socket.active && socket.disconnected);
+      expect(received).toHaveLength(0);
+    });
   });
 
   it('desconecta quem não se identifica', async () => {

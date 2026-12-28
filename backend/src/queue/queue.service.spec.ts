@@ -3,6 +3,7 @@ import { Ticket } from '@prisma/client';
 import { DEFAULT_AVERAGE_TIME } from '../common/constants/app.constants';
 import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
+import { CounterPresence } from './counter-presence';
 import { estimateWait, QueueService } from './queue.service';
 
 const today = queueDay();
@@ -32,11 +33,14 @@ const waiting = (count: number) =>
 describe('QueueService', () => {
   const transaction = jest.fn();
   const query = jest.fn();
-  const service = new QueueService({
-    $transaction: transaction,
-    counter: { findMany: query, count: query },
-    ticket: { findMany: query, count: query },
-  } as unknown as PrismaService);
+  const service = new QueueService(
+    {
+      $transaction: transaction,
+      counter: { findMany: query, count: query },
+      ticket: { findMany: query, count: query },
+    } as unknown as PrismaService,
+    new CounterPresence(),
+  );
 
   // Responde na ordem das consultas de getSnapshot.
   const fill = ({

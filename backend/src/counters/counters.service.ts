@@ -7,6 +7,7 @@ import {
 } from '../common/exceptions/custom.exceptions';
 import { queueDay } from '../common/queue-day';
 import { PrismaService } from '../prisma/prisma.service';
+import { CounterPresence } from '../queue/counter-presence';
 import {
   COUNTER_SELECT,
   CounterView,
@@ -35,6 +36,7 @@ export class CountersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly publisher: QueuePublisher,
+    private readonly presence: CounterPresence,
   ) {}
 
   async list(userId: string): Promise<CounterView[]> {
@@ -43,7 +45,7 @@ export class CountersService {
       orderBy: { number: 'asc' },
       select: COUNTER_SELECT,
     });
-    return counters.map(toCounterView);
+    return counters.map((row) => toCounterView(row, this.presence));
   }
 
   async create(userId: string): Promise<CounterView> {
@@ -64,7 +66,7 @@ export class CountersService {
           select: COUNTER_SELECT,
         });
         this.publisher.notify(userId);
-        return toCounterView(counter);
+        return toCounterView(counter, this.presence);
       } catch (error) {
         // Outra tela levou este número: tenta o seguinte.
         if (!hasCode(error, 'P2002')) throw error;
@@ -184,7 +186,7 @@ export class CountersService {
       select: COUNTER_SELECT,
     });
     if (!counter) throw new CounterNotFoundException();
-    return toCounterView(counter);
+    return toCounterView(counter, this.presence);
   }
 
   private async transaction<T>(run: (tx: Tx) => Promise<T>): Promise<T> {
