@@ -96,6 +96,9 @@ describe(`10 balcões e 200 senhas (e2e, semente ${SEED})`, () => {
 
     const failures = { doubleClick: 0, lostReply: 0, hangUp: 0 };
 
+    // O primeiro erro para todos os balcões: sem isto, os outros seguiriam depois do teste.
+    let failed = false;
+
     // Um atendente: chama até a fila acabar e devolve as senhas que viu, na ordem.
     const work = async (id: string, index: number) => {
       const next = random(SEED + index);
@@ -112,11 +115,14 @@ describe(`10 balcões e 200 senhas (e2e, semente ${SEED})`, () => {
       const read = ({ status, body }: Reply) => {
         if (status === 200) show(body.data);
         else if (body.code === 'COUNTER_CHANGED') show(body.counter);
-        else expect(body.code).toBe('QUEUE_EMPTY');
+        else
+          expect({ status, body }).toMatchObject({
+            body: { code: 'QUEUE_EMPTY' },
+          });
         return body.code !== 'QUEUE_EMPTY';
       };
 
-      while (true) {
+      while (!failed) {
         const luck = next();
         if (luck < 0.2) {
           failures.doubleClick++;
@@ -145,13 +151,25 @@ describe(`10 balcões e 200 senhas (e2e, semente ${SEED})`, () => {
           return seen;
         }
       }
+      return seen;
     };
 
     const start = performance.now();
-    const seen = await Promise.all(counterIds.map(work)).finally(() => {
-      watching = false;
-      return watch;
-    });
+    const results = await Promise.allSettled(
+      counterIds.map((id, index) =>
+        work(id, index).catch((error) => {
+          failed = true;
+          throw error;
+        }),
+      ),
+    );
+    watching = false;
+    await watch;
+    const broken = results.find((result) => result.status === 'rejected');
+    if (broken) throw broken.reason;
+    const seen = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
     const elapsed = performance.now() - start;
 
     for (const { id, version } of (await http.get('/counters')).body
