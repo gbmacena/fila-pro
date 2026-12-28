@@ -4,6 +4,16 @@ const nextConfig: NextConfig = {
   // O next dev criaria um AGENTS.md na pasta a cada execução.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // O endereço da senha é o segredo dela: não vai para outro site nem para buscador.
+  headers: async () => [
+    {
+      source: "/s/:token",
+      headers: [
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      ],
+    },
+  ],
 };
 
 export default nextConfig;

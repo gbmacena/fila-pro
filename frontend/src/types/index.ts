@@ -69,8 +69,24 @@ export interface PanelState {
 export interface TicketResponse {
   code: string;
   priority: boolean;
+  /* O segredo que abre a senha no celular: /s/<publicToken>. */
+  publicToken: string;
   position: number | null;
   estimatedWait: number | null;
+}
+
+/* O que o celular de quem espera recebe. */
+export interface TicketView {
+  code: string;
+  priority: boolean;
+  /* EXPIRED é senha de outro dia. */
+  status: "WAITING" | "CALLING" | "NO_SHOW" | "DONE" | "EXPIRED";
+  /* Só em WAITING. */
+  position: number | null;
+  estimatedWait: number | null;
+  /* Só em CALLING. */
+  counter: number | null;
+  callCount: number;
 }
 
 // Context Types

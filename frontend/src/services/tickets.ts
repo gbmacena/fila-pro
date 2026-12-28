@@ -1,4 +1,4 @@
-import type { TicketResponse } from "@/types";
+import type { TicketResponse, TicketView } from "@/types";
 import { ACTION_TIMEOUT_MS, api } from "@/lib/api";
 
 export const ticketService = {
@@ -9,4 +9,6 @@ export const ticketService = {
       body: { priority },
       timeout: ACTION_TIMEOUT_MS,
     }),
+  getPublic: (ticketToken: string) =>
+    api<TicketView>(`/public/tickets/${encodeURIComponent(ticketToken)}`),
 };

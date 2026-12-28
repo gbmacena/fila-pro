@@ -1,0 +1,91 @@
+/* Aberta no celular de quem espera: um olhar basta. */
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--placa);
+}
+.page[data-estado="chamando"] {
+  --foco: var(--placa);
+  background: var(--tinta);
+  color: var(--placa);
+}
+.page[data-estado="apagada"] {
+  background: var(--apagado);
+}
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--e-3) var(--margem) var(--e-4);
+}
+.body > h1 {
+  font-size: 1.75rem;
+}
+.page[data-estado="chamando"] h1 {
+  font-size: clamp(3rem, 16vw, 6rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.plate {
+  --folga: 0px;
+  height: clamp(10rem, 46vw, 20rem);
+  margin: var(--e-2) 0;
+}
+.news {
+  flex: 1;
+  padding-top: var(--e-3);
+  border-top: 3px dashed currentColor;
+  font-size: var(--t-guia);
+}
+.main {
+  font-size: clamp(2.25rem, 10vw, 4rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+}
+.main + p {
+  margin-top: 0.75rem;
+}
+.passed {
+  margin-top: var(--e-3);
+  padding: 0.75rem 1rem;
+  background: var(--tinta);
+  color: var(--papel);
+  font-weight: 700;
+}
+.note {
+  margin-top: var(--e-3);
+  font-size: var(--t-corpo);
+}
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: clamp(2.75rem, 13vw, 5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+.counter strong {
+  font-size: 2em;
+}
+.counter + p {
+  margin-top: var(--e-2);
+  font-weight: 700;
+}
+.message {
+  display: grid;
+  gap: var(--e-3);
+  margin: auto 0;
+  font-size: var(--t-guia);
+}
+.message h1 {
+  font-size: clamp(2.5rem, 12vw, 5rem);
+  font-weight: 900;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}

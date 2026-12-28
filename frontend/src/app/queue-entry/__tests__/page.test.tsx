@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ticketService } from "@/services/tickets";
 import QueueEntry from "../page";
@@ -23,6 +23,7 @@ describe("Entrada na fila", () => {
     createTicket.mockResolvedValue({
       code: "A012",
       priority: false,
+      publicToken: "segredo",
       position: 4,
       estimatedWait: 6,
     });
@@ -36,6 +37,7 @@ describe("Entrada na fila", () => {
     createTicket.mockResolvedValue({
       code: "A012",
       priority: false,
+      publicToken: "segredo",
       position: null,
       estimatedWait: null,
     });
@@ -49,6 +51,7 @@ describe("Entrada na fila", () => {
     createTicket.mockResolvedValue({
       code: "P003",
       priority: true,
+      publicToken: "segredo",
       position: 2,
       estimatedWait: 3,
     });
@@ -61,5 +64,31 @@ describe("Entrada na fila", () => {
     expect(
       await screen.findByText("Sua senha preferencial"),
     ).toBeInTheDocument();
+  });
+
+  it("mostra o QR code e volta ao início depois de 45 segundos", async () => {
+    jest.useFakeTimers();
+    createTicket.mockResolvedValue({
+      code: "A012",
+      priority: false,
+      publicToken: "segredo",
+      position: 4,
+      estimatedWait: 6,
+    });
+    render(<QueueEntry />);
+    await act(async () =>
+      screen.getByRole("button", { name: "Gerar minha senha" }).click(),
+    );
+
+    expect(screen.getByRole("img", { name: /QR code/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Abrir neste aparelho" }),
+    ).toHaveAttribute("href", "http://localhost/s/segredo");
+
+    act(() => jest.advanceTimersByTime(44_000));
+    expect(screen.getByText("A012")).toBeInTheDocument();
+    act(() => jest.advanceTimersByTime(1000));
+    expect(screen.queryByText("A012")).not.toBeInTheDocument();
+    jest.useRealTimers();
   });
 });

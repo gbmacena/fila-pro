@@ -1,18 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { TicketQr, ticketUrl } from "@/components/ticket-qr";
 import { Button } from "@/components/ui/button";
 import { ticketService } from "@/services/tickets";
 import { TicketResponse } from "@/types";
 import { formatWait, isSessionError, readableError } from "@/lib/messages";
+
+/* Sem isto, a pessoa seguinte leria o QR code da anterior. */
+const TICKET_VISIBLE_MS = 45_000;
 
 export default function QueueEntry() {
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
   const [loading, setLoading] = useState<"common" | "priority" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
+
+  useEffect(() => {
+    if (!ticket) return;
+    const timer = setTimeout(() => setTicket(null), TICKET_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [ticket]);
 
   const takeTicket = async (kind: "common" | "priority") => {
     setLoading(kind);
@@ -54,7 +64,7 @@ export default function QueueEntry() {
           </h1>
           <p>
             {ticket
-              ? "Anote ou fotografe o número. Ele aparece na tela quando chegar a sua vez."
+              ? "O número aparece na tela quando chegar a sua vez. Pelo celular, você vê quantos faltam."
               : "Você recebe um número e a posição na fila."}
           </p>
         </div>
@@ -64,14 +74,16 @@ export default function QueueEntry() {
             <p className="text-xl font-extrabold">
               {ticket.priority ? "Sua senha preferencial" : "Sua senha"}
             </p>
-            <p
-              className="num my-7"
-              style={{
-                fontSize: `min(${ticket.code.length > 4 ? "7.6rem" : "9.4rem"}, ${ticket.code.length > 4 ? 25 : 30}vw)`,
-              }}
-            >
-              {ticket.code}
-            </p>
+            <div className="@container my-7">
+              <p
+                className="num"
+                style={{
+                  fontSize: `min(9.4rem, 100cqw / ${0.75 + (ticket.code.length - 1) * 0.65})`,
+                }}
+              >
+                {ticket.code}
+              </p>
+            </div>
             {ticket.position !== null && (
               <>
                 <div className="picote" />
@@ -89,10 +101,23 @@ export default function QueueEntry() {
                 </dl>
               </>
             )}
+            <div className="picote" />
+            <div className="flex items-center gap-2">
+              <TicketQr
+                publicToken={ticket.publicToken}
+                className="-ml-5 size-[200px] flex-none"
+              />
+              <p className="text-lg leading-snug">
+                Aponte a câmera para acompanhar pelo celular
+              </p>
+            </div>
+            <a className="link lg:hidden" href={ticketUrl(ticket.publicToken)}>
+              Abrir neste aparelho
+            </a>
             <Button
               variant="outline"
               size="lg"
-              className="mt-7 w-full"
+              className="mt-4 w-full"
               onClick={() => setTicket(null)}
             >
               Retirar outra senha
