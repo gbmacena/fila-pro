@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { Prisma, Ticket } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { aheadOf, QUEUE_ORDER } from './queue-order';
 import { queueDay } from '../common/queue-day';
 import {
   AVERAGE_TIME_SAMPLE,
@@ -37,7 +38,7 @@ export class QueueService {
       [
         this.prisma.ticket.findMany({
           where: { status: 'WAITING', userId, day },
-          orderBy: { createdAt: 'asc' },
+          orderBy: QUEUE_ORDER,
           take: STAFF_NEXT_LIMIT,
         }),
         this.prisma.ticket.count({ where: { status: 'WAITING', userId, day } }),
@@ -77,7 +78,7 @@ export class QueueService {
             status: 'WAITING',
             userId: ticket.userId,
             day: ticket.day,
-            createdAt: { lt: ticket.createdAt },
+            ...aheadOf(ticket),
           },
         }),
         this.lastFinished(ticket.userId),
@@ -95,7 +96,7 @@ export class QueueService {
     return this.prisma.$transaction(async (tx) => {
       const nextTicket = await tx.ticket.findFirst({
         where: { status: 'WAITING', userId, day },
-        orderBy: { createdAt: 'asc' },
+        orderBy: QUEUE_ORDER,
       });
 
       if (!nextTicket) {
@@ -168,7 +169,7 @@ export class QueueService {
         status: 'WAITING',
         userId,
         day,
-        createdAt: { lt: ticket.createdAt },
+        ...aheadOf(ticket),
       },
     });
     const position = ahead + 1;

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { queueDay } from '../common/queue-day';
 import {
@@ -14,38 +15,28 @@ export class TicketsService {
     const day = queueDay();
 
     const last = await this.prisma.ticket.findFirst({
-      where: { userId, day },
-      orderBy: { createdAt: 'desc' },
-      select: { code: true },
+      where: { userId, day, priority: false },
+      orderBy: { number: 'desc' },
+      select: { number: true },
     });
 
-    const lastNum = last ? parseInt(last.code.slice(1)) : 0;
-
-    let nextCode = `${TICKET_CODE_PREFIX}${(lastNum + 1)
-      .toString()
-      .padStart(TICKET_CODE_LENGTH, '0')}`;
-
-    while (true) {
+    for (let number = (last?.number ?? 0) + 1; ; number++) {
       try {
-        const ticket = await this.prisma.ticket.create({
-          data: {
-            code: nextCode,
-            day,
-            userId,
-          },
+        return await this.prisma.ticket.create({
+          data: { number, code: ticketCode(number), day, userId },
         });
-        return ticket;
-      } catch (e) {
-        const error = e as { code: string; meta?: { target?: string[] } };
-        if (error.code === 'P2002' && error.meta?.target?.includes('code')) {
-          const num = parseInt(nextCode.slice(1)) + 1;
-          nextCode = `${TICKET_CODE_PREFIX}${num
-            .toString()
-            .padStart(TICKET_CODE_LENGTH, '0')}`;
-        } else {
-          throw e;
-        }
+      } catch (error) {
+        if (!isCodeTaken(error)) throw error;
       }
     }
   }
 }
+
+const ticketCode = (number: number) =>
+  TICKET_CODE_PREFIX + String(number).padStart(TICKET_CODE_LENGTH, '0');
+
+// Outra pessoa levou este número enquanto ele era gerado.
+const isCodeTaken = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002' &&
+  !!(error.meta?.target as string[] | undefined)?.includes('code');

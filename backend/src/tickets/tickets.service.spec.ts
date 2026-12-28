@@ -57,18 +57,23 @@ describe('TicketsService', () => {
         mockTicket,
       );
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A001', day: queueDay(), userId: mockUserId },
+        data: { number: 1, code: 'A001', day: queueDay(), userId: mockUserId },
       });
     });
 
     it('should continue from the last ticket, past A999', async () => {
-      prismaService.ticket.findFirst.mockResolvedValue({ code: 'A999' });
+      prismaService.ticket.findFirst.mockResolvedValue({ number: 999 });
       prismaService.ticket.create.mockResolvedValue(mockTicket);
 
       await service.createTicket(mockUserId);
 
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A1000', day: queueDay(), userId: mockUserId },
+        data: {
+          number: 1000,
+          code: 'A1000',
+          day: queueDay(),
+          userId: mockUserId,
+        },
       });
     });
   });

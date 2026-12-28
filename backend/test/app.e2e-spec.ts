@@ -130,8 +130,20 @@ describe('FilaPro API (e2e)', () => {
     it('numbering restarts each day and yesterday stays out of the queue', async () => {
       await prisma.ticket.createMany({
         data: [
-          { code: 'A001', day: '2020-01-01', userId, status: 'CALLING' },
-          { code: 'A002', day: '2020-01-01', userId, status: 'WAITING' },
+          {
+            code: 'A001',
+            number: 1,
+            day: '2020-01-01',
+            userId,
+            status: 'CALLING',
+          },
+          {
+            code: 'A002',
+            number: 2,
+            day: '2020-01-01',
+            userId,
+            status: 'WAITING',
+          },
         ],
       });
 

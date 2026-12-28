@@ -20,6 +20,8 @@ model User {
 model Ticket {
   id          String   @id @default(cuid())
   code        String
+  number      Int
+  priority    Boolean  @default(false)
   day         String
   status      Status   @default(WAITING)
   createdAt   DateTime @default(now())
@@ -27,8 +29,10 @@ model Ticket {
   finishedAt  DateTime?
   userId      String
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
+
   @@unique([userId, day, code])
+  @@index([userId, day, status, priority(sort: Desc), number])
+  @@index([userId, status, finishedAt(sort: Desc)])
 }
 
 enum Status {
