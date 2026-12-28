@@ -31,5 +31,8 @@ export const counterService = {
   setActive: (token: string, counter: Target, active: boolean) =>
     update(token, counter, { active }),
   callNext: change("POST", "/call-next"),
+  callTicket: change("POST", "/call-ticket"),
+  recall: change("POST", "/recall"),
+  noShow: change("POST", "/no-show"),
   finish: change("POST", "/finish"),
 };

@@ -28,6 +28,7 @@ export function counter(
 export function staffState(
   counters: CounterView[],
   waiting: string[] = [],
+  absent: string[] = [],
 ): StaffState {
   return {
     counters,
@@ -40,5 +41,11 @@ export function staffState(
     })),
     total: waiting.length,
     averageTime: 3,
+    noShows: absent.map((code) => ({
+      id: `senha-${code}`,
+      code,
+      priority: false,
+      calledAt: null,
+    })),
   };
 }

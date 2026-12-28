@@ -1,0 +1,35 @@
+.box {
+  margin-top: var(--e-2);
+  border-top: 2px dashed #8b897f;
+}
+.box summary {
+  min-height: 48px;
+  padding-top: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.box ul {
+  max-height: 12rem;
+  margin-bottom: var(--e-2);
+  overflow-y: auto;
+  scrollbar-color: #8b897f var(--tinta);
+  scrollbar-width: thin;
+}
+.box li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2);
+  min-height: 48px;
+}
+.box li span {
+  font-size: 1.5rem;
+}
+.box button {
+  min-height: 44px;
+  padding: 0 0.75rem;
+}
+.box button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

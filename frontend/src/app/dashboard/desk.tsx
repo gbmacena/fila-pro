@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { CounterView, StaffState } from "@/types";
+import { NoShows } from "@/components/no-shows";
 import { Plate } from "@/components/plate";
 import { Button } from "@/components/ui/button";
 import { useCounterActions } from "@/hooks/useCounterActions";
@@ -51,8 +52,9 @@ export function Desk({
     reset: resetTicket,
   } = useTicket({ onSuccess: () => void queue.refetch() });
   const [calling, setCalling] = useState<string | null>(null);
+  const [skippedId, setSkippedId] = useState<string | null>(null);
 
-  const { next, total, counters } = state;
+  const { next, total, counters, noShows } = state;
   const { current } = counter;
   const canCall = next.length > 0 && !conflict;
   const nextCode = next[0]?.code ?? null;
@@ -60,16 +62,27 @@ export function Desk({
     ({ id, active, current }) => id !== counter.id && (active || current),
   );
 
+  /* Só vira recado quando a senha aparece mesmo em Não vieram. */
+  const skipped = noShows.find(({ id }) => id === skippedId);
+
+  const act = useCallback(
+    (...args: Parameters<typeof run>) => {
+      resetTicket();
+      setSkippedId(null);
+      void run(...args);
+    },
+    [resetTicket, run],
+  );
+
   const callNext = useCallback(() => {
     if (!canCall || busy) return;
     setCalling(nextCode);
-    resetTicket();
-    void run("call");
-  }, [canCall, busy, nextCode, resetTicket, run]);
+    act("call");
+  }, [canCall, busy, nextCode, act]);
 
-  const finish = () => {
-    resetTicket();
-    void run("finish");
+  const noShow = () => {
+    act("noShow");
+    setSkippedId(current?.id ?? null);
   };
 
   useEffect(() => {
@@ -83,6 +96,7 @@ export function Desk({
   }, [callNext]);
 
   const handleCreateTicket = async () => {
+    setSkippedId(null);
     try {
       await createTicket();
     } catch {
@@ -93,7 +107,8 @@ export function Desk({
   const error = actionError ?? (checkAgain ? null : loadError);
   const sessionEnded = isSessionError(error) || isSessionError(issueError);
   const isUnsure = !!checking || !!checkAgain;
-  const isCalling = busy === "call" && !isUnsure;
+  const isDoing = (action: typeof busy) => busy === action && !isUnsure;
+  const isCalling = isDoing("call");
   const buttonCode = isCalling ? calling : nextCode;
 
   return (
@@ -109,7 +124,9 @@ export function Desk({
             {current &&
               (current.stale
                 ? "senha de outro dia, ainda aberta"
-                : "em atendimento")}
+                : current.callCount > 1
+                  ? `chamada ${current.callCount} vezes`
+                  : "em atendimento")}
           </p>
         </div>
 
@@ -180,6 +197,34 @@ export function Desk({
               </>
             )}
 
+            {/* O que mexe na senha atual fica junto dela. Some a senha, os botões só apagam:
+                se a linha sumisse, um clique repetido cairia em "Chamar próxima". */}
+            <div className={styles.current}>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => act("recall")}
+                disabled={!current || current.stale || busy !== null}
+              >
+                {isDoing("recall") ? "Chamando" : "Chamar de novo"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={noShow}
+                disabled={!current || current.stale || busy !== null}
+              >
+                Não veio
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => act("finish")}
+                disabled={!current || busy !== null}
+              >
+                {isDoing("finish") ? "Finalizando" : "Finalizar"}
+              </Button>
+            </div>
             <button
               type="button"
               className={styles.call}
@@ -193,7 +238,7 @@ export function Desk({
               <span>{isCalling ? "Chamando" : "Chamar próxima"}</span>
               {buttonCode && <strong className="num">{buttonCode}</strong>}
             </button>
-            <div className={styles.second}>
+            <div className={styles.issue}>
               <Button
                 variant="ticket"
                 size="lg"
@@ -201,16 +246,6 @@ export function Desk({
                 disabled={isIssuing}
               >
                 {isIssuing ? "Gerando" : "Gerar senha"}
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                onClick={finish}
-                disabled={!current || busy !== null}
-              >
-                {busy === "finish" && !isUnsure
-                  ? "Finalizando"
-                  : "Finalizar atendimento"}
               </Button>
             </div>
             {!!issueError && !sessionEnded && (
@@ -224,6 +259,8 @@ export function Desk({
                   <>
                     <strong>{ticket.code}</strong> gerada. Avise a pessoa.
                   </>
+                ) : skipped ? (
+                  `${skipped.code} saiu da fila. Ela está em Não vieram.`
                 ) : (
                   `Senha nova entra como ${total + 1}ª da fila.`
                 )}
@@ -276,6 +313,14 @@ export function Desk({
             </p>
           )}
         </div>
+
+        {noShows.length > 0 && (
+          <NoShows
+            tickets={noShows}
+            isDisabled={busy !== null || !!conflict}
+            onCall={(ticketId) => act("callTicket", { ticketId })}
+          />
+        )}
 
         {others.length > 0 && (
           <div className={styles.others}>

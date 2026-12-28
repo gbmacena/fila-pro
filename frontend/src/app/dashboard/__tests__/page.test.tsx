@@ -61,6 +61,9 @@ jest.mock("@/services/queue", () => ({
     create: jest.fn(),
     setActive: jest.fn(),
     callNext: jest.fn(),
+    callTicket: jest.fn(),
+    recall: jest.fn(),
+    noShow: jest.fn(),
     finish: jest.fn(),
   },
 }));
@@ -77,7 +80,8 @@ const open = async (state: StaffState, url = "/dashboard") => {
   );
 };
 
-const callButton = () => screen.getByRole("button", { name: /^Cham/ });
+const callButton = () =>
+  screen.getByRole("button", { name: /^Cham(ar próxima|ando)/ });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -195,7 +199,7 @@ describe("Painel do balcão", () => {
 
     await userEvent.click(callButton());
 
-    expect(callNext).toHaveBeenCalledWith("t", mine);
+    expect(callNext).toHaveBeenCalledWith("t", mine, undefined);
     expect(await screen.findByText("em atendimento")).toBeInTheDocument();
     expect(document.querySelector(".placa")).toHaveTextContent("A007");
   });
@@ -262,6 +266,70 @@ describe("Painel do balcão", () => {
     await waitFor(() =>
       expect(callButton()).toHaveTextContent("Chamar próximaA002"),
     );
+  });
+
+  describe("chamar de novo e não veio", () => {
+    const { recall, noShow, callTicket } = jest.mocked(counterService);
+    const button = (name: string) => screen.getByRole("button", { name });
+
+    it("chama a mesma senha e diz quantas vezes já foi chamada", async () => {
+      const mine = counter(2, { version: 3, code: "A005" });
+      await open(staffState([mine], ["A006"]), url);
+      recall.mockResolvedValue({
+        ...mine,
+        version: 4,
+        current: { ...mine.current!, callCount: 2 },
+      });
+
+      await userEvent.dblClick(button("Chamar de novo"));
+
+      expect(recall).toHaveBeenCalledTimes(1);
+      expect(recall).toHaveBeenCalledWith("t", mine, undefined);
+      expect(await screen.findByText("chamada 2 vezes")).toBeInTheDocument();
+    });
+
+    it("não veio: diz para onde a senha foi, e dá para chamar dali", async () => {
+      await open(staffState([counter(2, { code: "A005" })], ["A006"]), url);
+      expect(screen.queryByText(/Não vieram/)).not.toBeInTheDocument();
+      const free = counter(2, { version: 1 });
+      noShow.mockResolvedValue(free);
+      getState.mockResolvedValue(staffState([free], ["A006"], ["A005"]));
+
+      await userEvent.click(button("Não veio"));
+      expect(
+        await screen.findByText("A005 saiu da fila. Ela está em Não vieram."),
+      ).toBeInTheDocument();
+      expect(button("Chamar de novo")).toBeDisabled();
+
+      callTicket.mockResolvedValue(counter(2, { version: 2, code: "A005" }));
+      await userEvent.click(screen.getByText("Não vieram (1)"));
+      await userEvent.click(button("Chamar A005"));
+      expect(callTicket).toHaveBeenCalledWith("t", free, {
+        ticketId: "senha-A005",
+      });
+      expect(document.querySelector(".placa")).toHaveTextContent("A005");
+    });
+
+    it("não veio com a resposta perdida: confere em vez de repetir", async () => {
+      const mine = counter(2, { code: "A005" });
+      await open(staffState([mine]), url);
+      noShow.mockRejectedValue(new ApiError("x", 0));
+      await userEvent.click(button("Não veio"));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A senha continua em atendimento.",
+      );
+      expect(noShow).toHaveBeenCalledTimes(1);
+    });
+
+    it("senha de outro dia só pode ser finalizada", async () => {
+      const mine = counter(2, { code: "A005" });
+      mine.current!.stale = true;
+      await open(staffState([mine], ["A006"]), url);
+      expect(button("Chamar de novo")).toBeDisabled();
+      expect(button("Não veio")).toBeDisabled();
+      expect(button("Finalizar")).toBeEnabled();
+      expect(callButton()).toHaveAttribute("aria-disabled", "false");
+    });
   });
 
   it("mostra onde estão os outros balcões", async () => {

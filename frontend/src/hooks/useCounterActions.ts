@@ -6,7 +6,7 @@ import { ApiError, isUncertain } from "@/lib/api";
 import { isSessionError } from "@/lib/messages";
 import { counterService } from "@/services/queue";
 
-/* Depois de chamar, o botão fica travado por este tempo: um clique repetido não pula ninguém. */
+/* Depois de chamar, os botões ficam travados por este tempo: um clique repetido não chama de novo. */
 const CALL_LOCK_MS = 800;
 
 const ACTIONS = {
@@ -14,11 +14,31 @@ const ACTIONS = {
     send: counterService.callNext,
     checking: "Conferindo se a chamada valeu",
     notDone: "A chamada não foi feita. Tente de novo.",
+    locks: true,
+  },
+  callTicket: {
+    send: counterService.callTicket,
+    checking: "Conferindo se a chamada valeu",
+    notDone: "A chamada não foi feita. Tente de novo.",
+    locks: true,
+  },
+  recall: {
+    send: counterService.recall,
+    checking: "Conferindo se a chamada valeu",
+    notDone: "A senha não foi chamada de novo. Tente outra vez.",
+    locks: true,
+  },
+  noShow: {
+    send: counterService.noShow,
+    checking: "Conferindo se a senha saiu da fila",
+    notDone: "A senha continua em atendimento. Tente de novo.",
+    locks: false,
   },
   finish: {
     send: counterService.finish,
     checking: "Conferindo se o atendimento foi finalizado",
     notDone: "O atendimento não foi finalizado. Tente de novo.",
+    locks: false,
   },
 };
 
@@ -82,17 +102,17 @@ export function useCounterActions({
   );
 
   const run = useCallback(
-    async (action: CounterAction) => {
+    async (action: CounterAction, extra?: { ticketId: string }) => {
       if (!token || busyRef.current) return;
       busyRef.current = true;
       setError(null);
       setPending({ action, step: "sending", sent: counter });
       const lock =
-        action === "call" &&
+        ACTIONS[action].locks &&
         new Promise((resolve) => setTimeout(resolve, CALL_LOCK_MS));
 
       try {
-        applyCounter(await ACTIONS[action].send(token, counter));
+        applyCounter(await ACTIONS[action].send(token, counter, extra));
       } catch (error) {
         if (isUncertain(error)) return verify(action, counter);
         setError(changedMessage(error) ?? error);

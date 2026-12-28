@@ -49,6 +49,13 @@ export interface StaffState {
   }[];
   total: number;
   averageTime: number;
+  /* Chamadas hoje que não vieram; a última primeiro. */
+  noShows: {
+    id: string;
+    code: string;
+    priority: boolean;
+    calledAt: string | null;
+  }[];
 }
 
 /* O que a tela pública recebe. A última chamada vem primeiro. */
