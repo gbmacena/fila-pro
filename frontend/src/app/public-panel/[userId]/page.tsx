@@ -4,54 +4,60 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { WifiOff } from "lucide-react";
 import { Plate } from "@/components/plate";
-import { webSocketService, type ConnectionStatus } from "@/services/socket";
-import { QueueState } from "@/types";
+import { openSocket, type ConnectionStatus } from "@/services/socket";
+import type { PanelState } from "@/types";
 import { cn } from "@/lib/utils";
 import styles from "./panel.module.css";
 
 /* Tempo em que a placa fica invertida depois de uma chamada. */
 const CALL_HIGHLIGHT_MS = 8000;
 
+/* Cada chamada é única: a mesma senha chamada de novo também é novidade. */
+const callKey = ({ counter, code, callCount }: PanelState["calls"][number]) =>
+  `${counter} ${code} ${callCount}`;
+
 export default function PublicPanel() {
   const params = useParams();
   const userId = params.userId as string;
-  const [queue, setQueue] = useState<QueueState | null>(null);
-  const [connection, setConnection] = useState<ConnectionStatus | "connecting">(
-    "connecting",
-  );
+  const [queue, setQueue] = useState<PanelState | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
   const [justCalled, setJustCalled] = useState(false);
-  const lastCode = useRef<string | null | undefined>(undefined);
+  const seen = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     if (!userId) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    webSocketService
-      .connect(undefined, userId)
-      .catch(() => setConnection("offline"));
-    webSocketService.onConnectionChange(setConnection);
-
-    webSocketService.onPublicQueueUpdate((data: QueueState) => {
-      // O primeiro estado recebido não é uma chamada: a senha já estava lá.
-      const isFirst = lastCode.current === undefined;
-      if (!isFirst && data.current !== lastCode.current) {
-        clearTimeout(timer);
-        setJustCalled(data.current !== null);
-        timer = setTimeout(() => setJustCalled(false), CALL_HIGHLIGHT_MS);
-      }
-      lastCode.current = data.current;
-      setQueue(data);
+    const close = openSocket({
+      auth: { userId },
+      onStatus: setConnection,
+      on: {
+        publicQueueUpdate: (data: PanelState) => {
+          const keys = data.calls.map(callKey);
+          // O primeiro estado recebido não é uma chamada: as senhas já estavam lá.
+          const isNew = keys.some((key) => seen.current?.has(key) === false);
+          if (isNew || data.calls.length === 0) {
+            clearTimeout(timer);
+            setJustCalled(isNew);
+          }
+          if (isNew) {
+            timer = setTimeout(() => setJustCalled(false), CALL_HIGHLIGHT_MS);
+          }
+          seen.current = new Set(keys);
+          setQueue(data);
+        },
+      },
     });
 
     return () => {
       clearTimeout(timer);
-      webSocketService.disconnect();
+      close();
     };
   }, [userId]);
 
-  const isLost = connection === "reconnecting" || connection === "offline";
-  const current = queue?.current ?? null;
-  const next = queue?.next.slice(0, 5) ?? [];
+  const isLost = connection === "reconnecting" || connection === "refused";
+  const [current, ...others] = queue?.calls ?? [];
+  const next = queue?.next ?? [];
   const total = queue?.total ?? 0;
   const state = isLost ? "apagada" : justCalled ? "chamando" : "normal";
 
@@ -64,7 +70,7 @@ export default function PublicPanel() {
   } else if (justCalled) {
     label = "Chamando agora";
   } else if (current) {
-    label = "Senha atual";
+    label = others.length > 0 ? "Última chamada" : "Senha atual";
   } else if (queue) {
     label = "Nenhuma chamada agora";
     message = isEmpty ? "Ninguém na fila" : "Aguarde a próxima chamada";
@@ -77,8 +83,8 @@ export default function PublicPanel() {
           ? "Sem conexão. Confirme sua senha com o atendente."
           : current
             ? justCalled
-              ? `Senha ${current}, é a sua vez.`
-              : `Senha atual: ${current}.`
+              ? `Senha ${current.code}, balcão ${current.counter}. É a sua vez.`
+              : `${label}: ${current.code}, balcão ${current.counter}.`
             : `${message}.`}
       </p>
 
@@ -100,11 +106,33 @@ export default function PublicPanel() {
       </header>
 
       {current ? (
-        <Plate code={current} state={state} />
+        <div className={styles.now} data-estado={state}>
+          {/* A chave refaz a subida do número quando a mesma senha é chamada de novo. */}
+          <Plate key={callKey(current)} code={current.code} state={state} />
+          <p className={styles.where}>
+            Balcão <strong className="num">{current.counter}</strong>
+          </p>
+        </div>
       ) : (
         <div className={styles.message} data-estado={state}>
           <p>{message}</p>
         </div>
+      )}
+
+      {others.length > 0 && (
+        <section className={styles.counters} aria-label="Outros balcões">
+          <h2>Nos balcões</h2>
+          <ul>
+            {[...others]
+              .sort((a, b) => a.counter - b.counter)
+              .map((call) => (
+                <li key={call.counter}>
+                  <span className="num">{call.counter}</span>
+                  <strong className="num">{call.code}</strong>
+                </li>
+              ))}
+          </ul>
+        </section>
       )}
 
       {!isEmpty && (
