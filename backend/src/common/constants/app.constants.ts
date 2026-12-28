@@ -5,8 +5,7 @@ export const CORS_ORIGINS = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((origin) => origin.trim())
   : ['http://localhost:3000', 'http://localhost:3001'];
 
-export const TICKET_CODE_PREFIX = 'A';
-export const TICKET_CODE_LENGTH = 3;
+export const TICKET_NUMBER_LENGTH = 3;
 
 export const QUEUE_TIME_ZONE = 'America/Sao_Paulo';
 

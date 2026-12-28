@@ -1,5 +1,4 @@
 import { request as httpRequest } from 'http';
-import { queueDay } from '../src/common/queue-day';
 import {
   clearDatabase,
   client,
@@ -43,28 +42,26 @@ describe(`10 balcões e 200 senhas (e2e, semente ${SEED})`, () => {
   afterAll(() => t.app.close());
 
   it('nenhuma repetida, nenhuma perdida, um atendimento por balcão', async () => {
-    const { userId, token, counterIds } = await createAccount(t, COUNTERS);
+    const { token, counterIds } = await createAccount(t, COUNTERS);
     const http = client(t.url, token);
 
-    // 170 pedidos em lotes de 20 ao mesmo tempo.
+    const all = [...codes('A', COMMON), ...codes('P', PRIORITY)];
+
+    // 200 pedidos em lotes de 20 ao mesmo tempo, as preferenciais espalhadas entre as comuns.
+    const wanted = Array.from(
+      { length: COMMON + PRIORITY },
+      (_, i) => i % 6 === 5 && i < PRIORITY * 6,
+    );
     const created: string[] = [];
-    while (created.length < COMMON) {
-      const size = Math.min(20, COMMON - created.length);
+    while (wanted.length > 0) {
       const batch = await Promise.all(
-        Array.from({ length: size }, () => http.post('/tickets')),
+        wanted
+          .splice(0, 20)
+          .map((priority) => http.post('/tickets', { priority })),
       );
       created.push(...batch.map(({ body }) => body.data.code as string));
     }
-    expect([...created].sort()).toEqual(codes('A', COMMON));
-    await t.prisma.ticket.createMany({
-      data: codes('P', PRIORITY).map((code, index) => ({
-        code,
-        number: index + 1,
-        priority: true,
-        day: queueDay(),
-        userId,
-      })),
-    });
+    expect([...created].sort()).toEqual(all);
 
     // Enquanto os balcões chamam, alguém olha o banco o tempo todo.
     let watching = true;
@@ -164,7 +161,6 @@ describe(`10 balcões e 200 senhas (e2e, semente ${SEED})`, () => {
     }
 
     // Nenhuma repetida e nenhuma perdida, pelo que cada balcão viu...
-    const all = [...codes('A', COMMON), ...codes('P', PRIORITY)];
     expect(seen.flat().sort()).toEqual(all);
 
     // ...e pelo que ficou no banco.

@@ -57,7 +57,13 @@ describe('TicketsService', () => {
         mockTicket,
       );
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { number: 1, code: 'A001', day: queueDay(), userId: mockUserId },
+        data: {
+          number: 1,
+          code: 'A001',
+          priority: false,
+          day: queueDay(),
+          userId: mockUserId,
+        },
       });
     });
 
@@ -71,6 +77,7 @@ describe('TicketsService', () => {
         data: {
           number: 1000,
           code: 'A1000',
+          priority: false,
           day: queueDay(),
           userId: mockUserId,
         },

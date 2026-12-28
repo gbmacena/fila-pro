@@ -1,6 +1,12 @@
 import { queueDay } from '../src/common/queue-day';
 import { QueueService } from '../src/queue/queue.service';
-import { clearDatabase, createAccount, startApp, TestApp } from './helpers';
+import {
+  clearDatabase,
+  client,
+  createAccount,
+  startApp,
+  TestApp,
+} from './helpers';
 
 describe('Ordem da fila (e2e)', () => {
   let t: TestApp;
@@ -10,6 +16,65 @@ describe('Ordem da fila (e2e)', () => {
   });
   beforeEach(() => clearDatabase(t.prisma));
   afterAll(() => t.app.close());
+
+  const issue = async (http: ReturnType<typeof client>, priority?: boolean) =>
+    (await http.post('/tickets', { priority })).body.data as {
+      code: string;
+      priority: boolean;
+      position: number;
+    };
+
+  it('preferencial tirada depois de cinco comuns é a próxima', async () => {
+    const { token, counterIds } = await createAccount(t);
+    const http = client(t.url, token);
+    for (let i = 0; i < 5; i++) await issue(http);
+
+    expect(await issue(http, true)).toMatchObject({
+      code: 'P001',
+      priority: true,
+      position: 1,
+    });
+    expect(await issue(http, false)).toMatchObject({
+      code: 'A006',
+      priority: false,
+      position: 7,
+    });
+
+    const called: string[] = [];
+    for (let version = 0; version < 3; version++) {
+      const { body } = await http.post(`/counters/${counterIds[0]}/call-next`, {
+        version,
+      });
+      called.push(body.data.current.code as string);
+    }
+    expect(called).toEqual(['P001', 'A001', 'A002']);
+  });
+
+  it('A e P numeram separado, mesmo tiradas juntas', async () => {
+    const { token } = await createAccount(t);
+    const http = client(t.url, token);
+    const issued = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => issue(http, i % 2 === 0)),
+    );
+    const numbered = (prefix: string) =>
+      Array.from(
+        { length: 15 },
+        (_, i) => prefix + String(i + 1).padStart(3, '0'),
+      );
+    expect(issued.map(({ code }) => code).sort()).toEqual([
+      ...numbered('A'),
+      ...numbered('P'),
+    ]);
+  });
+
+  it('"false" em texto não vira preferencial', async () => {
+    const { token } = await createAccount(t);
+    const http = client(t.url, token);
+    for (const priority of ['false', 'true', 0, 1, '']) {
+      expect((await http.post('/tickets', { priority })).status).toBe(400);
+    }
+    expect(await t.prisma.ticket.count()).toBe(0);
+  });
 
   it('preferencial antes, depois o número, mesmo com a hora empatada', async () => {
     const { userId } = await createAccount(t);

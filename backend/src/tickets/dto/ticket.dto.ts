@@ -1,4 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsOptional } from 'class-validator';
+import { RawValue } from '../../common/decorators/raw-value.decorator';
+
+export class CreateTicketDto {
+  @ApiProperty({
+    description: 'Senha preferencial: numeração própria e chamada antes',
+    required: false,
+    default: false,
+  })
+  @RawValue()
+  @IsOptional()
+  @IsBoolean({ message: 'Informe se a senha é preferencial.' })
+  priority?: boolean;
+}
 
 export class CreateTicketResponseDto {
   @ApiProperty({
@@ -6,6 +20,9 @@ export class CreateTicketResponseDto {
     example: 'A001',
   })
   code: string;
+
+  @ApiProperty({ description: 'Senha preferencial' })
+  priority: boolean;
 
   @ApiProperty({
     description: 'Posição atual na fila. Nula se não deu para calcular',
