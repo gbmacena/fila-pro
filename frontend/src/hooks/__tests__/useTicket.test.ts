@@ -1,46 +1,38 @@
 import { renderHook, act } from "@testing-library/react";
+import { ticketService } from "@/services/tickets";
 import { useTicket } from "../useTicket";
 
 jest.mock("@/services/tickets", () => ({
-  ticketService: {
-    createTicket: jest.fn(),
-  },
+  ticketService: { createTicket: jest.fn() },
 }));
 
-jest.mock("@/lib/config", () => ({
-  STORAGE_KEYS: {
-    TOKEN: "token",
-  },
-}));
-
-const localStorageMock = {
-  getItem: jest.fn(),
-  setItem: jest.fn(),
-  removeItem: jest.fn(),
-  clear: jest.fn(),
+const createTicket = jest.mocked(ticketService.createTicket);
+const ticket = {
+  code: "A012",
+  priority: false,
+  publicToken: "segredo",
+  position: 4,
+  estimatedWait: 6,
 };
-global.localStorage = localStorageMock as unknown as Storage;
 
 describe("useTicket", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    localStorageMock.getItem.mockReturnValue("mock-token");
+  it("gera a senha na conta da aba, mesmo com outra no navegador", async () => {
+    localStorage.setItem("token", "outra-conta");
+    createTicket.mockResolvedValue(ticket);
+    const { result } = renderHook(() => useTicket("t"));
+
+    await act(() => result.current.createTicket());
+
+    expect(createTicket).toHaveBeenCalledWith("t", false);
+    expect(result.current.ticket).toEqual(ticket);
   });
 
-  it("should initialize with default state", () => {
-    const { result } = renderHook(() => useTicket());
+  it("reset limpa a senha", async () => {
+    createTicket.mockResolvedValue(ticket);
+    const { result } = renderHook(() => useTicket("t"));
+    await act(() => result.current.createTicket());
 
-    expect(result.current.ticket).toBeNull();
-    expect(result.current.isLoading).toBe(false);
-    expect(result.current.error).toBeNull();
-  });
-
-  it("should reset state", () => {
-    const { result } = renderHook(() => useTicket());
-
-    act(() => {
-      result.current.reset();
-    });
+    act(() => result.current.reset());
 
     expect(result.current.ticket).toBeNull();
     expect(result.current.error).toBeNull();

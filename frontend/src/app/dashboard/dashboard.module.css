@@ -100,11 +100,35 @@
   color: var(--placa);
   font-size: 1.35em;
 }
+.conflict {
+  font-size: clamp(1.625rem, 2.5vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.checking {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--tinta);
+  font-weight: 700;
+}
 .second {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
 }
+.current {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 0.75rem;
+}
+.issue {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.75rem;
+}
+.current > button,
+.issue > button,
 .second > button {
   padding-inline: 0.75rem;
 }
@@ -114,6 +138,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0 var(--e-2);
+}
+.issuedRow {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.issuedRow button {
+  min-height: 2.5rem;
 }
 .issued {
   min-height: 2.5rem;
@@ -201,6 +233,28 @@
   margin-top: var(--e-2);
   color: var(--texto-2-claro);
 }
+/* Uma linha só: o essencial é a fila, isto é para saber onde os colegas estão. */
+.others {
+  margin-top: var(--e-2);
+  padding: var(--e-2) 0;
+  border-top: 2px dashed #8b897f;
+}
+.others h3 {
+  font-size: var(--t-corpo);
+}
+.others ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.5rem;
+}
+.others li {
+  color: var(--texto-2-claro);
+}
+.others strong {
+  color: var(--papel);
+  font-weight: 800;
+}
 .wait {
   display: grid;
   place-content: center;
@@ -271,7 +325,19 @@
     display: none;
   }
 }
+@media (max-width: 760px) {
+  .live span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 640px) {
+  .tv {
+    display: none;
+  }
   .desk {
     grid-template-rows: auto 9.5rem auto;
   }
@@ -281,21 +347,29 @@
   .deskHead h1 {
     font-size: 1.3125rem;
   }
-  .deskHead p,
+  .deskHead p {
+    font-size: var(--t-nota);
+    text-align: right;
+  }
   .hint {
     display: none;
   }
   .call {
     min-height: 88px;
   }
+  .current,
   .second {
     grid-template-columns: minmax(0, 1fr);
   }
-  .live span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .issue {
+    grid-auto-flow: row;
+  }
+  /* O botão que mais se usa logo abaixo da placa. */
+  .call {
+    order: -1;
+  }
+  .actions > :global(.aviso),
+  .checking {
+    order: -2;
   }
 }

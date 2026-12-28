@@ -6,101 +6,98 @@ on:
   pull_request:
     branches: [main]
 
+env:
+  NODE_VERSION: "22"
+
 jobs:
-  test-frontend:
+  frontend:
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: frontend
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Antes dos tipos: o build gera o next-env.d.ts, que não vai para o repositório.
+      - run: npm run build
+      - run: npm run lint -- --max-warnings=0
+      - run: npx tsc --noEmit
+      - run: npm test
 
-      - name: Install frontend dependencies
-        run: |
-          cd frontend
-          npm ci
-
-      - name: Run frontend lint
-        run: |
-          cd frontend
-          npm run lint
-
-      - name: Run frontend tests
-        run: |
-          cd frontend
-          npm test -- --watchAll=false
-
-  test-backend:
+  backend:
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: backend
     services:
-      postgres:
-        image: postgres:15
+      postgres: &postgres
+        image: postgres:16-alpine
         env:
-          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: test_db
         ports:
           - 5432:5432
         options: >-
           --health-cmd="pg_isready -U postgres"
-          --health-interval=10s
+          --health-interval=5s
           --health-timeout=5s
-          --health-retries=5
-
-    env:
-      NODE_ENV: test
+          --health-retries=10
+    env: &backend-env
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_db
       JWT_SECRET: test-secret
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
           cache-dependency-path: backend/package-lock.json
-
-      - name: Install backend dependencies
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npx tsc --noEmit && npx tsc --noEmit -p tsconfig.spec.json
+      - run: npm test
+      # Aplica as migrações, inclusive sobre um banco com dados antigos, e testa com PostgreSQL.
+      - run: npm run test:e2e
+      - run: npm run build
+      - name: O schema e as migrações dizem a mesma coisa
         run: |
-          cd backend
-          npm ci
+          psql "$DATABASE_URL" -c 'CREATE DATABASE shadow_db'
+          npx prisma migrate diff --exit-code \
+            --from-migrations prisma/migrations \
+            --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url postgresql://postgres:postgres@localhost:5432/shadow_db
 
-      - name: Generate Prisma Client
-        run: |
-          cd backend
-          npx prisma generate
+  # Dois balcões, a TV e o celular, no Chrome que já vem na máquina.
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres: *postgres
+    env: *backend-env
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run test:browser
+        working-directory: frontend
 
-      - name: Run Prisma migrations
-        run: |
-          cd backend
-          npx prisma migrate deploy
-
-      - name: Run backend lint
-        run: |
-          cd backend
-          npm run lint
-
-      - name: Run backend unit tests
-        run: |
-          cd backend
-          npm test
-
-      - name: Run backend e2e tests
-        run: |
-          cd backend
-          npm run test:e2e
-
-      - name: Build backend
-        run: |
-          cd backend
-          npm run build
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait
+      - run: curl --fail --retry 5 --retry-connrefused http://localhost:3001/health http://localhost:3000

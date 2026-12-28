@@ -1,0 +1,97 @@
+.list {
+  display: grid;
+  align-content: start;
+  gap: var(--e-2);
+  padding-top: var(--e-4);
+}
+.strip {
+  --fundo: var(--placa);
+}
+.row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 80px;
+  padding: 0.5rem 1.5rem;
+}
+.row > :global(.num) {
+  font-size: 2.75rem;
+}
+.row[data-ativo="false"] {
+  background: var(--apagado);
+  color: var(--texto-2);
+}
+.row p,
+.choose {
+  padding-top: 0.2em;
+  font-size: var(--t-guia);
+  font-weight: 800;
+  text-align: left;
+}
+.choose {
+  cursor: pointer;
+}
+/* A linha inteira escolhe o balcão; "Desativar" fica por cima. */
+.choose::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.choose:focus-visible {
+  outline: none;
+}
+.choose:focus-visible::after {
+  outline: 3px solid var(--tinta);
+  outline-offset: -6px;
+}
+.row:has(.choose:hover) {
+  background: var(--tinta);
+  color: var(--papel);
+}
+.detail {
+  display: block;
+  font-size: var(--t-nota);
+  font-weight: 600;
+}
+.ask {
+  display: grid;
+  gap: var(--e-2);
+  padding: var(--e-3) 1.5rem;
+}
+.ask p {
+  font-weight: 700;
+}
+.ask div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.toggle {
+  position: relative;
+  z-index: 2;
+  font-size: var(--t-nota);
+}
+.none {
+  padding: var(--e-4) var(--e-3);
+  border: 2px dashed var(--tinta);
+  font-size: var(--t-guia);
+  font-weight: 800;
+}
+.hint {
+  font-size: var(--t-nota);
+}
+
+@media (max-width: 860px) {
+  .question {
+    padding-top: var(--e-4);
+  }
+  .list {
+    padding-top: 0;
+  }
+  .row {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding-inline: 1rem;
+  }
+}

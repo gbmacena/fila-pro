@@ -5,7 +5,8 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  /* cabeçalho, chamada, balcões (se houver mais de um) e próximas */
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   background: var(--tinta);
   overflow: hidden;
 }
@@ -70,7 +71,67 @@
   background: var(--apagado);
 }
 
+.counters {
+  grid-row: 3;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: calc(var(--u) * 3);
+  padding: calc(var(--u) * 2) calc(var(--u) * 3) 0;
+  color: var(--papel);
+}
+.counters h2 {
+  font-size: calc(var(--u) * 3.2);
+}
+/* Cinco por linha; acima de dez balcões, sete por linha e menores. */
+.counters ul {
+  --t: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: calc(var(--u) * 1.2);
+}
+.counters ul:has(li:nth-child(11)) {
+  --t: 0.58;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.counters li {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * var(--t));
+}
+.counters li > span {
+  display: grid;
+  place-items: center;
+  top: 0;
+  min-width: 1.6em;
+  padding: 0.42em 0.3em 0.24em;
+  background: var(--placa);
+  color: var(--tinta);
+  font-size: calc(var(--u) * 2.3 * var(--t));
+}
+.counters li > strong {
+  font-size: calc(var(--u) * 3.1 * var(--t));
+}
+/* Chamada nova que não coube na área grande: invertida. */
+.counters li[data-nova="true"] {
+  background: var(--placa);
+  color: var(--tinta);
+}
+.counters li[data-nova="true"] > span {
+  background: var(--tinta);
+  color: var(--placa);
+  outline: calc(var(--u) * 0.2) solid var(--placa);
+}
+.screen[data-estado="chamando"] .counters {
+  box-shadow: 0 calc(var(--u) * -0.4) 0 var(--placa);
+}
+.screen[data-estado="apagada"] .counters li {
+  opacity: 0.6;
+}
+
 .next {
+  grid-row: 4;
   position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -80,7 +141,7 @@
   color: var(--papel);
 }
 /* Na chamada a placa vira preta: a linha separa a placa das próximas. */
-.screen[data-estado="chamando"] .next {
+.screen[data-estado="chamando"] ul + .next {
   box-shadow: 0 calc(var(--u) * -0.4) 0 var(--placa);
 }
 .next h2 {
@@ -125,7 +186,7 @@
 @media (max-aspect-ratio: 1/1) {
   .screen {
     --u: min(1.7vw, 1vh);
-    grid-template-rows: auto minmax(0, 0.62fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 0.8fr) auto minmax(0, 1fr);
   }
   .screen[data-vazia="true"] {
     grid-template-rows: auto minmax(0, 1fr);
@@ -148,6 +209,18 @@
   .message p {
     font-size: calc(var(--u) * 9);
   }
+  .counters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--u) * 1.6);
+  }
+  .counters ul,
+  .counters ul:has(li:nth-child(11)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .counters ul:has(li:nth-child(11)) {
+    --t: 0.7;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .next {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -163,13 +236,14 @@
   .strip {
     flex-direction: column;
     height: 100%;
+    container-type: size;
   }
   .strip li {
     flex-basis: 20%;
     padding: 0;
   }
   .strip li span {
-    font-size: calc(var(--u) * 9);
+    font-size: min(calc(var(--u) * 9), 19cqh);
   }
   /* o picote acompanha a tira em pé */
   .strip li + li {

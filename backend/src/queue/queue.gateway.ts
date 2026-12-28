@@ -1,76 +1,141 @@
+import { Logger } from '@nestjs/common';
 import {
   WebSocketGateway,
-  WebSocketServer,
   OnGatewayConnection,
   OnGatewayDisconnect,
+  OnGatewayInit,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
-import { QueueService } from './queue.service';
-import { IQueueGateway } from '../common/interfaces/services.interface';
 import { CORS_ORIGINS, QueueEvents } from '../common/constants/app.constants';
+import { hasNullCharacter } from '../common/pipes/null-character.pipe';
+import { PrismaService } from '../prisma/prisma.service';
+import { CounterPresence } from './counter-presence';
+import { Audience, PhoneData, QueuePublisher, room } from './queue.publisher';
+import { QueueService } from './queue.service';
 
-interface JwtPayload {
-  sub: string;
-  username: string;
-  iat?: number;
-  exp?: number;
+// Guardado na conexão de quem escolheu um balcão, para liberar ao sair.
+interface Seat {
+  userId: string;
+  counterId: string;
 }
 
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value !== '' && !hasNullCharacter(value);
+
+/*
+ * Só recebe conexões e põe cada uma na sua sala. Nenhuma tela manda comando por aqui:
+ * quem muda a fila é o HTTP, e o QueuePublisher avisa.
+ */
 @WebSocketGateway({
   cors: { origin: CORS_ORIGINS, methods: ['GET', 'POST'] },
 })
 export class QueueGateway
-  implements OnGatewayConnection, OnGatewayDisconnect, IQueueGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
-  @WebSocketServer()
-  server: Server;
+  private readonly logger = new Logger(QueueGateway.name);
 
   constructor(
-    private queueService: QueueService,
-    private jwtService: JwtService,
+    private readonly publisher: QueuePublisher,
+    private readonly presence: CounterPresence,
+    private readonly jwtService: JwtService,
+    private readonly prisma: PrismaService,
+    private readonly queue: QueueService,
   ) {}
 
-  handleConnection(client: Socket) {
-    try {
-      const token = client.handshake.auth?.token as string | undefined;
-      const userId = client.handshake.auth?.userId as unknown;
+  afterInit(server: Server) {
+    this.publisher.attach(server);
+  }
 
-      if (token) {
-        try {
-          const payload = this.jwtService.verify<JwtPayload>(token);
-          const userIdFromToken = payload.sub;
-          void client.join(userIdFromToken);
-        } catch (error) {
-          console.error('Invalid JWT token:', error);
-          client.disconnect();
-          return;
-        }
-      } else if (typeof userId === 'string' && userId) {
-        void client.join(userId);
-        this.emitPublicQueueUpdate(userId).catch((error) => {
-          // Sem o estado inicial a tela ficaria parada; ao cair, ela tenta de novo.
-          console.error('Public queue state error:', error);
-          client.disconnect();
-        });
-      } else {
-        client.disconnect();
-      }
+  async handleConnection(client: Socket) {
+    try {
+      if (!(await this.identify(client))) client.disconnect();
     } catch (error) {
-      console.error('WebSocket connection error:', error);
+      // Desconectada, a tela tenta de novo sozinha.
+      this.logger.error('A conexão falhou', (error as Error)?.stack);
       client.disconnect();
     }
   }
 
-  handleDisconnect() {}
-
-  async emitQueueUpdate(userId: string) {
-    const state = await this.queueService.getQueueState(userId);
-    this.server.to(userId).emit(QueueEvents.QUEUE_UPDATE, state);
+  handleDisconnect(client: Socket) {
+    const { seat } = client.data as { seat?: Seat };
+    if (seat && this.presence.release(seat.counterId, client)) {
+      this.publisher.notify(seat.userId);
+    }
   }
 
-  async emitPublicQueueUpdate(userId: string) {
-    const state = await this.queueService.getPublicQueueState(userId);
-    this.server.to(userId).emit(QueueEvents.PUBLIC_QUEUE_UPDATE, state);
+  // Falso quando não dá para saber quem é.
+  private async identify(client: Socket): Promise<boolean> {
+    const { token, userId, ticketToken, counterId, tabId, takeOver } = client
+      .handshake.auth as Record<string, unknown>;
+
+    if (token) {
+      const account = this.accountOf(token);
+      if (!account) return false;
+      if (counterId === undefined) {
+        this.enter(client, account, 'staff');
+        return true;
+      }
+      if (!isText(counterId) || !isText(tabId)) return false;
+      return this.sit(client, account, counterId, tabId, takeOver === true);
+    }
+
+    if (ticketToken) {
+      const ticket = await this.queue.findByPublicToken(ticketToken);
+      if (!ticket) return false;
+      (client.data as PhoneData).ticketId = ticket.id;
+      this.enter(client, ticket.userId, 'phones');
+      return true;
+    }
+
+    if (!isText(userId)) return false;
+    this.enter(client, userId, 'panel');
+    return true;
+  }
+
+  private enter(client: Socket, userId: string, audience: Audience) {
+    void client.join(room(audience, userId));
+    this.publisher.welcome(userId, client, audience);
+  }
+
+  private async sit(
+    client: Socket,
+    userId: string,
+    counterId: string,
+    tabId: string,
+    takeOver: boolean,
+  ): Promise<boolean> {
+    const counter = await this.prisma.counter.findFirst({
+      where: { id: counterId, userId },
+      select: { number: true },
+    });
+    // Caiu durante a consulta: registrar agora deixaria o balcão ocupado por ninguém.
+    if (!counter || !client.connected) return false;
+
+    this.enter(client, userId, 'staff');
+    const { isOwner, displaced } = this.presence.claim(
+      counterId,
+      client,
+      tabId,
+      takeOver,
+    );
+    const about = { counterId, number: counter.number };
+    if (isOwner) {
+      (client.data as { seat?: Seat }).seat = { userId, counterId };
+      displaced?.emit(QueueEvents.COUNTER_TAKEN, about);
+      this.publisher.notify(userId);
+    } else {
+      client.emit(QueueEvents.COUNTER_BUSY, about);
+    }
+    return true;
+  }
+
+  private accountOf(token: unknown): string | null {
+    if (!isText(token)) return null;
+    try {
+      return this.jwtService.verify<{ sub: string }>(token).sub;
+    } catch {
+      return null;
+    }
   }
 }

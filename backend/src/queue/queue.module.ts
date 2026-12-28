@@ -3,6 +3,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { QueueService } from './queue.service';
 import { QueueController } from './queue.controller';
 import { QueueGateway } from './queue.gateway';
+import { CounterPresence } from './counter-presence';
+import { QueuePublisher } from './queue.publisher';
 import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
@@ -13,8 +15,8 @@ import { PrismaModule } from '../prisma/prisma.module';
       signOptions: { expiresIn: '1h' },
     }),
   ],
-  providers: [QueueService, QueueGateway],
+  providers: [QueueService, QueuePublisher, CounterPresence, QueueGateway],
   controllers: [QueueController],
-  exports: [QueueGateway, QueueService],
+  exports: [QueuePublisher, QueueService, CounterPresence],
 })
 export class QueueModule {}

@@ -1,7 +1,6 @@
 import { useState, useCallback } from "react";
 import { TicketResponse } from "@/types";
 import { ticketService } from "@/services/tickets";
-import { STORAGE_KEYS } from "@/lib/config";
 
 interface UseTicketOptions {
   onSuccess?: (ticket: TicketResponse) => void;
@@ -11,43 +10,43 @@ interface UseTicketOptions {
 interface UseTicketReturn {
   ticket: TicketResponse | null;
   isLoading: boolean;
-  error: string | null;
-  createTicket: () => Promise<TicketResponse | null>;
+  error: unknown;
+  createTicket: (priority?: boolean) => Promise<TicketResponse | null>;
   reset: () => void;
 }
 
-export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
+/* O token vem de quem usa: o do navegador pode já ser de outra conta, aberta em outra aba. */
+export const useTicket = (
+  token: string,
+  options: UseTicketOptions = {},
+): UseTicketReturn => {
   const { onSuccess, onError } = options;
 
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
-  const createTicket = useCallback(async (): Promise<TicketResponse | null> => {
-    try {
-      setIsLoading(true);
-      setError(null);
+  const createTicket = useCallback(
+    async (priority = false): Promise<TicketResponse | null> => {
+      try {
+        setIsLoading(true);
+        setError(null);
 
-      const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!token) {
-        throw new Error("Usuário não autenticado");
+        const newTicket = await ticketService.createTicket(token, priority);
+        setTicket(newTicket);
+
+        onSuccess?.(newTicket);
+        return newTicket;
+      } catch (err) {
+        setError(err);
+        onError?.(err as Error);
+        throw err;
+      } finally {
+        setIsLoading(false);
       }
-
-      const newTicket = await ticketService.createTicket(token);
-      setTicket(newTicket);
-
-      onSuccess?.(newTicket);
-      return newTicket;
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Erro ao criar ticket";
-      setError(errorMessage);
-      onError?.(new Error(errorMessage));
-      throw new Error(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [onSuccess, onError]);
+    },
+    [token, onSuccess, onError],
+  );
 
   const reset = useCallback(() => {
     setTicket(null);

@@ -1,190 +1,106 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { QueueState } from "@/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CounterView, StaffState } from "@/types";
+import { ACTION_TIMEOUT_MS } from "@/lib/api";
+import { mergeCounter, mergeStaffState } from "@/lib/staff-state";
+import { tabId } from "@/lib/tab-id";
 import { queueService } from "@/services/queue";
-import { webSocketService, type ConnectionStatus } from "@/services/socket";
-import { STORAGE_KEYS } from "@/lib/config";
+import { openSocket, type ConnectionStatus } from "@/services/socket";
 
-interface UseQueueStateOptions {
-  autoConnect?: boolean;
-  onError?: (error: Error) => void;
-}
+/* "busy": já estava aberto em outra tela. "taken": outra tela assumiu. */
+export type SeatConflict = "busy" | "taken";
 
-interface UseQueueStateReturn {
-  queueState: QueueState;
-  isConnected: boolean;
-  connection: ConnectionStatus | "connecting";
-  hasData: boolean;
-  isLoading: boolean;
-  error: string | null;
-  callNext: () => Promise<void>;
-  finish: () => Promise<void>;
-  refetch: () => Promise<void>;
-  connect: () => Promise<void>;
-  disconnect: () => void;
-}
+/*
+ * O estado da fila e dos balcões, sempre o mais novo entre HTTP, avisos e respostas das ações.
+ * Com `counterId`, o servidor também sabe que esta tela está naquele balcão.
+ */
+export function useQueueState(token: string | null, counterId?: string) {
+  const [state, setState] = useState<StaffState | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
+  const [error, setError] = useState<unknown>(null);
+  const [conflict, setConflict] = useState<SeatConflict | null>(null);
+  const [claims, setClaims] = useState(0);
+  const updates = useRef(0);
+  const takingOver = useRef(false);
 
-const initialQueueState: QueueState = {
-  current: null,
-  next: [],
-  total: 0,
-  averageTime: 0,
-  estimatedWait: 0,
-};
-
-export const useQueueState = (
-  token?: string | null,
-  options: UseQueueStateOptions = {},
-): UseQueueStateReturn => {
-  const { autoConnect = true, onError } = options;
-
-  const [queueState, setQueueState] = useState<QueueState>(initialQueueState);
-  const [isConnected, setIsConnected] = useState(false);
-  const [connection, setConnection] = useState<
-    ConnectionStatus | "connecting"
-  >("connecting");
-  const [hasData, setHasData] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
-
-  // Aviso de uma ação recusada fica na tela até a próxima ação.
-  const actionFailed = useRef(false);
-
-  const handleError = useCallback(
-    (error: Error) => {
-      setError(error.message);
-      onError?.(error);
+  const load = useCallback(
+    (timeout?: number): Promise<StaffState> => {
+      const before = updates.current;
+      return queueService.getState(token ?? "", timeout).then((data) => {
+        setError(null);
+        // Um aviso que chegou no meio do caminho é mais novo que esta resposta.
+        if (updates.current === before) {
+          setState((prev) => mergeStaffState(prev, data));
+        }
+        return data;
+      });
     },
-    [onError],
+    [token],
   );
+  const refetch = useCallback(
+    (): Promise<void> => load().then(() => {}, setError),
+    [load],
+  );
+  /* Depois de uma resposta perdida: diz o que ficou gravado, ou lança. */
+  const check = useCallback(() => load(ACTION_TIMEOUT_MS), [load]);
 
-  const fetchQueueState = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      actionFailed.current = false;
-
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      const data = await queueService.getAdminState(authToken);
-      setQueueState({ ...initialQueueState, ...data });
-      setHasData(true);
-    } catch (error) {
-      handleError(error as Error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [handleError]);
-
-  const connect = useCallback(async () => {
-    try {
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      const connected = webSocketService.connect(authToken);
-      let dropped = false;
-      webSocketService.onConnectionChange((status) => {
-        setConnection(status);
-        setIsConnected(status === "online");
-        // Quem ficou sem conexão perdeu atualizações: busca a fila ao voltar.
-        if (status === "online" && dropped) void fetchQueueState();
-        dropped = status !== "online";
-      });
-
-      // Antes de esperar a conexão: ela pode demorar, e a primeira atualização não pode se perder.
-      webSocketService.onQueueUpdate((data: QueueState) => {
-        setQueueState({ ...initialQueueState, ...data });
-        setHasData(true);
-        if (!actionFailed.current) setError(null);
-      });
-
-      await connected;
-      setIsConnected(true);
-    } catch (error) {
-      handleError(error as Error);
-    }
-  }, [handleError, fetchQueueState]);
-
-  const disconnect = useCallback(() => {
-    webSocketService.disconnect();
-    setIsConnected(false);
+  const applyCounter = useCallback((counter: CounterView) => {
+    setState((prev) => prev && mergeCounter(prev, counter));
   }, []);
 
-  const callNext = useCallback(async () => {
-    try {
-      setError(null);
-      actionFailed.current = false;
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      await queueService.callNext(authToken);
-    } catch (error) {
-      actionFailed.current = true;
-      handleError(error as Error);
-      throw error;
-    }
-  }, [handleError]);
-
-  const finish = useCallback(async () => {
-    try {
-      setError(null);
-      actionFailed.current = false;
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      await queueService.finish(authToken);
-    } catch (error) {
-      actionFailed.current = true;
-      handleError(error as Error);
-      throw error;
-    }
-  }, [handleError]);
-
-  const refetch = useCallback(async () => {
-    await fetchQueueState();
-  }, [fetchQueueState]);
+  /* Fica com o balcão mesmo que outra tela esteja nele. */
+  const takeOver = useCallback(() => {
+    takingOver.current = true;
+    setClaims((count) => count + 1);
+  }, []);
 
   useEffect(() => {
-    if (autoConnect) {
-      connect();
-      fetchQueueState();
-    }
+    if (token) void refetch();
+  }, [token, refetch]);
 
-    return () => {
-      if (autoConnect) {
-        disconnect();
-      }
-    };
-  }, [autoConnect, connect, disconnect, fetchQueueState]);
+  useEffect(() => {
+    if (!token) return;
+    return openSocket({
+      auth: () => ({
+        token,
+        ...(counterId && {
+          counterId,
+          tabId: tabId(),
+          takeOver: takingOver.current,
+        }),
+      }),
+      onStatus: (status) => {
+        setConnection(status);
+        if (status === "online") {
+          // Só vale uma vez: senão, uma reconexão tomaria o balcão de volta sozinha.
+          if (counterId) takingOver.current = false;
+          // Se o balcão continuar ocupado, o servidor avisa em seguida.
+          setConflict(null);
+        }
+        // A recusa pode ser a sessão que terminou: a resposta por HTTP diz.
+        if (status === "refused") void refetch();
+      },
+      on: {
+        queueUpdate: (data: StaffState) => {
+          updates.current++;
+          setError(null);
+          setState((prev) => mergeStaffState(prev, data));
+        },
+        counterBusy: () => setConflict("busy"),
+        counterTaken: () => setConflict("taken"),
+      },
+    });
+  }, [token, counterId, claims, refetch]);
 
   return {
-    queueState,
-    isConnected,
+    state,
     connection,
-    hasData,
-    isLoading,
     error,
-    callNext,
-    finish,
+    conflict,
     refetch,
-    connect,
-    disconnect,
+    check,
+    applyCounter,
+    takeOver,
   };
-};
+}

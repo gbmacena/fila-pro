@@ -57,38 +57,32 @@ describe('TicketsService', () => {
         mockTicket,
       );
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A001', day: queueDay(), userId: mockUserId },
+        data: {
+          number: 1,
+          code: 'A001',
+          priority: false,
+          publicToken: expect.stringMatching(/^[\w-]{22}$/),
+          day: queueDay(),
+          userId: mockUserId,
+        },
       });
     });
 
     it('should continue from the last ticket, past A999', async () => {
-      prismaService.ticket.findFirst.mockResolvedValue({ code: 'A999' });
+      prismaService.ticket.findFirst.mockResolvedValue({ number: 999 });
       prismaService.ticket.create.mockResolvedValue(mockTicket);
 
       await service.createTicket(mockUserId);
 
       expect(prismaService.ticket.create).toHaveBeenCalledWith({
-        data: { code: 'A1000', day: queueDay(), userId: mockUserId },
-      });
-    });
-  });
-
-  describe('getWaitingTickets', () => {
-    it('should return only waiting tickets', async () => {
-      const tickets = [{ ...mockTicket, status: 'WAITING' }];
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue(tickets);
-
-      const result = await service.getWaitingTickets(mockUserId);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].status).toBe('WAITING');
-      expect(prismaService.ticket.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          status: 'WAITING',
+        data: {
+          number: 1000,
+          code: 'A1000',
+          priority: false,
+          publicToken: expect.stringMatching(/^[\w-]{22}$/),
           day: queueDay(),
+          userId: mockUserId,
         },
-        orderBy: { createdAt: 'asc' },
       });
     });
   });

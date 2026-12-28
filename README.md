@@ -6,82 +6,73 @@ Senha e fila de atendimento em tempo real, para restaurante, clínica, oficina o
 
 ## Telas
 
-### Página inicial
+### Tela pública
 
-![Página inicial, com a mesma fila em um restaurante, uma clínica e uma oficina](previews/landing-page.png)
+![Tela pública com três balcões chamando: A042 no balcão 1, P002 no balcão 2 e A043 no balcão 3](previews/public-panel.png)
 
 ### Painel do atendente
 
-![Painel do atendente, com a senha atual, o botão que chama a próxima e a fila de espera](previews/dashboard.png)
+![Painel do balcão 2 atendendo a senha A038, com P001 como próxima e sete pessoas na fila](previews/dashboard.png)
 
-### Tela pública
+### No celular
 
-![Tela pública chamando a senha A043](previews/public-panel.png)
+![Três telas de celular: a senha com QR code, a espera e o aviso de que chegou a vez](previews/phone.png)
 
 ## O que faz
 
-- Gera senhas em sequência, recomeçando em A001 a cada dia
-- Chama a próxima senha e finaliza o atendimento
-- Mostra a senha atual e as próximas em uma TV, sem login
+- Vários balcões chamando da mesma fila
+- Senha comum e preferencial, recomeçando em A001 e P001 a cada dia
+- Chama de novo, marca quem não veio e chama essa pessoa depois
+- Mostra as chamadas em uma TV, sem login
+- QR code para acompanhar a senha pelo celular
+- Imprime a senha em papel de 80 ou 58 mm
 - Estima a espera pela média dos últimos atendimentos
 
 ## Como funciona
 
-1. O estabelecimento cria uma conta e entra nela no aparelho da entrada, em `/queue-entry`.
-2. A pessoa toca no aparelho e recebe a senha, a posição e a espera estimada.
+1. O estabelecimento cria uma conta, e cada computador escolhe o seu balcão.
+2. A pessoa retira a senha no aparelho da entrada, aberto em "Retirar senha".
 3. O atendente chama a próxima pelo painel.
-4. A API grava a chamada e avisa o painel e a TV por WebSocket.
+4. A API grava a chamada e avisa os painéis, a TV e o celular por WebSocket.
 
-Cada conta tem uma fila e um atendimento por vez.
+[Desenho da arquitetura](docs/arquitetura.svg)
 
 ## Decisões técnicas
 
-- **Dois atendentes não chamam a mesma senha.** A condição vai na própria gravação: se os dois clicam juntos, só um consegue.
+- **Dois balcões não chamam a mesma senha.** A consulta trava a senha escolhida, e o outro balcão pula para a seguinte.
+- **Clique duplo não chama duas pessoas.** Cada balcão tem uma versão, e a API recusa um pedido repetido.
 - **O dia segue o horário de Brasília.** A numeração recomeça à meia-noite daqui, seja qual for o fuso do servidor.
 - **A TV volta sozinha.** Se a internet cai, ela tenta reconectar até conseguir e recebe a fila atualizada.
-- **Atendimento esquecido aberto não estraga a estimativa.** Tempos longos demais ficam fora da média.
+- **O link do celular não dá para adivinhar.** Cada senha tem um endereço aleatório.
 
 ## Tecnologias
 
 - **Frontend:** Next.js 16, TypeScript, Tailwind CSS e Socket.IO
 - **Backend:** NestJS, TypeScript, Prisma, PostgreSQL, Socket.IO, JWT e Swagger
-- **Qualidade:** Jest, ESLint e GitHub Actions
+- **Qualidade:** Jest, Playwright, ESLint, Docker e GitHub Actions
 
 ## Como rodar
-
-Você precisa do Node.js 20.9 ou mais novo e do PostgreSQL.
 
 ```bash
 git clone https://github.com/gbmacena/fila-pro.git
 cd fila-pro
+docker compose up --build
 ```
 
-### Backend
+O site abre em `http://localhost:3000` e a documentação das rotas em `http://localhost:3001/api`.
+
+### Sem Docker
+
+Você precisa do Node.js 20.9 ou mais novo e do PostgreSQL.
 
 ```bash
 cd backend
 npm install
-cp .env.example .env
-```
-
-Preencha no `.env`:
-
-| Variável | O que é |
-| --- | --- |
-| `DATABASE_URL` | Endereço do banco: `postgresql://usuario:senha@localhost:5432/fila_pro` |
-| `JWT_SECRET` | Segredo que assina o login. Gere com `openssl rand -hex 32` |
-| `PORT` | `3001` |
-| `CORS_ORIGINS` | Endereço do site: `http://localhost:3000` |
-
-```bash
+cp .env.example .env         # preencha DATABASE_URL e JWT_SECRET
 npx prisma migrate deploy
 npx prisma generate
 npm run start:dev
 ```
-
-A documentação das rotas abre em `http://localhost:3001/api`. O servidor não aplica migrações sozinho: em produção, rode `npx prisma migrate deploy` antes de iniciar cada versão nova.
-
-### Frontend
 
 Em outro terminal:
 
@@ -92,16 +83,15 @@ cp .env.example .env.local
 npm run dev
 ```
 
-O site abre em `http://localhost:3000`.
-
 ### Testes
 
 ```bash
-npm run test       # em backend e em frontend
-npm run test:e2e   # só em backend
+npm run test           # em backend e em frontend
+npm run test:e2e       # só em backend
+npm run test:browser   # só em frontend
 ```
 
-Os testes e2e apagam todos os dados do banco em `DATABASE_URL`. Use um banco só para testes.
+Os testes e2e apagam todos os dados do banco em `DATABASE_URL`. Use um banco só para testes, com `test` ou `e2e` no nome.
 
 ## Licença
 

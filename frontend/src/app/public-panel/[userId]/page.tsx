@@ -1,59 +1,56 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { WifiOff } from "lucide-react";
-import { Plate } from "@/components/plate";
-import { webSocketService, type ConnectionStatus } from "@/services/socket";
-import { QueueState } from "@/types";
+import { CallGrid } from "@/components/call-grid";
+import { arrangeCalls, trackCalls, type CallTimes } from "@/lib/panel-calls";
+import { openSocket, type ConnectionStatus } from "@/services/socket";
+import type { PanelState } from "@/types";
 import { cn } from "@/lib/utils";
 import styles from "./panel.module.css";
-
-/* Tempo em que a placa fica invertida depois de uma chamada. */
-const CALL_HIGHLIGHT_MS = 8000;
 
 export default function PublicPanel() {
   const params = useParams();
   const userId = params.userId as string;
-  const [queue, setQueue] = useState<QueueState | null>(null);
-  const [connection, setConnection] = useState<ConnectionStatus | "connecting">(
-    "connecting",
-  );
-  const [justCalled, setJustCalled] = useState(false);
-  const lastCode = useRef<string | null | undefined>(undefined);
+  const [queue, setQueue] = useState<PanelState | null>(null);
+  const [times, setTimes] = useState<CallTimes | null>(null);
+  const [now, setNow] = useState(0);
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
 
   useEffect(() => {
     if (!userId) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    webSocketService
-      .connect(undefined, userId)
-      .catch(() => setConnection("offline"));
-    webSocketService.onConnectionChange(setConnection);
-
-    webSocketService.onPublicQueueUpdate((data: QueueState) => {
-      // O primeiro estado recebido não é uma chamada: a senha já estava lá.
-      const isFirst = lastCode.current === undefined;
-      if (!isFirst && data.current !== lastCode.current) {
-        clearTimeout(timer);
-        setJustCalled(data.current !== null);
-        timer = setTimeout(() => setJustCalled(false), CALL_HIGHLIGHT_MS);
-      }
-      lastCode.current = data.current;
-      setQueue(data);
+    return openSocket({
+      auth: () => ({ userId }),
+      onStatus: setConnection,
+      on: {
+        publicQueueUpdate: (data: PanelState) => {
+          const received = Date.now();
+          setNow(received);
+          setTimes((known) => trackCalls(known, data.calls, received));
+          setQueue(data);
+        },
+      },
     });
-
-    return () => {
-      clearTimeout(timer);
-      webSocketService.disconnect();
-    };
   }, [userId]);
 
-  const isLost = connection === "reconnecting" || connection === "offline";
-  const current = queue?.current ?? null;
-  const next = queue?.next.slice(0, 5) ?? [];
+  const { isCalling, recent, large, small, nextChange } = arrangeCalls(
+    queue?.calls ?? [],
+    times ?? {},
+    now,
+  );
+
+  useEffect(() => {
+    if (!Number.isFinite(nextChange)) return;
+    const timer = setTimeout(() => setNow(nextChange), nextChange - Date.now());
+    return () => clearTimeout(timer);
+  }, [nextChange]);
+
+  const isLost = connection === "reconnecting" || connection === "refused";
+  const current = large[0];
+  const next = queue?.next ?? [];
   const total = queue?.total ?? 0;
-  const state = isLost ? "apagada" : justCalled ? "chamando" : "normal";
+  const state = isLost ? "apagada" : isCalling ? "chamando" : "normal";
 
   const isEmpty = !current && total === 0;
 
@@ -61,10 +58,10 @@ export default function PublicPanel() {
   let message = "Conectando à fila";
   if (isLost) {
     message = "Aguarde o atendente";
-  } else if (justCalled) {
+  } else if (isCalling) {
     label = "Chamando agora";
   } else if (current) {
-    label = "Senha atual";
+    label = small.length > 0 ? "Última chamada" : "Senha atual";
   } else if (queue) {
     label = "Nenhuma chamada agora";
     message = isEmpty ? "Ninguém na fila" : "Aguarde a próxima chamada";
@@ -76,9 +73,13 @@ export default function PublicPanel() {
         {isLost
           ? "Sem conexão. Confirme sua senha com o atendente."
           : current
-            ? justCalled
-              ? `Senha ${current}, é a sua vez.`
-              : `Senha atual: ${current}.`
+            ? isCalling
+              ? recent
+                  .map(
+                    ({ code, counter }) => `Senha ${code}, balcão ${counter}.`,
+                  )
+                  .join(" ")
+              : `${label}: ${current.code}, balcão ${current.counter}.`
             : `${message}.`}
       </p>
 
@@ -94,17 +95,31 @@ export default function PublicPanel() {
         ) : (
           <>
             <h1>{label}</h1>
-            {justCalled && <p>É a sua vez</p>}
+            {isCalling && <p>É a sua vez</p>}
           </>
         )}
       </header>
 
       {current ? (
-        <Plate code={current} state={state} />
+        <CallGrid calls={large} state={state} />
       ) : (
         <div className={styles.message} data-estado={state}>
           <p>{message}</p>
         </div>
+      )}
+
+      {small.length > 0 && (
+        <section className={styles.counters} aria-label="Outros balcões">
+          <h2>Nos balcões</h2>
+          <ul>
+            {small.map((call) => (
+              <li key={call.counter} data-nova={call.isNew}>
+                <span className="num">{call.counter}</span>
+                <strong className="num">{call.code}</strong>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!isEmpty && (
@@ -118,7 +133,7 @@ export default function PublicPanel() {
             className={cn(
               "tira tira-deitada",
               styles.strip,
-              justCalled && styles.advance,
+              isCalling && styles.advance,
             )}
           >
             {next.map((ticket) => (

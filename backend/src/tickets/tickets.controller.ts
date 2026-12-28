@@ -1,24 +1,17 @@
-import { Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
 import { TicketsService } from './tickets.service';
 import { QueueService } from '../queue/queue.service';
-import { QueueGateway } from '../queue/queue.gateway';
+import { QueuePublisher } from '../queue/queue.publisher';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserId } from '../common/decorators/user-id.decorator';
-import { CreateTicketResponseDto } from './dto/ticket.dto';
+import { ApiData } from '../common/decorators/api-data.decorator';
+import { CreateTicketDto, CreateTicketResponseDto } from './dto/ticket.dto';
 import {
   ApiTags,
   ApiOperation,
   ApiResponse,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-
-interface WaitingTicket {
-  id: string;
-}
-
-interface QueueState {
-  averageTime: number;
-}
 
 @ApiTags('tickets')
 @ApiBearerAuth('JWT-auth')
@@ -27,37 +20,33 @@ export class TicketsController {
   constructor(
     private readonly ticketsService: TicketsService,
     private readonly queueService: QueueService,
-    private readonly gateway: QueueGateway,
+    private readonly publisher: QueuePublisher,
   ) {}
 
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Criar nova senha/ticket na fila' })
-  @ApiResponse({
-    status: 201,
+  @ApiData(201, CreateTicketResponseDto, {
     description: 'Ticket criado com sucesso',
-    type: CreateTicketResponseDto,
   })
+  @ApiResponse({ status: 400, description: 'Dados inválidos' })
   @ApiResponse({ status: 401, description: 'Não autorizado' })
-  async create(@UserId() userId: string): Promise<CreateTicketResponseDto> {
-    const ticket = await this.ticketsService.createTicket(userId);
+  async create(
+    @UserId() userId: string,
+    @Body() { priority }: CreateTicketDto,
+  ): Promise<CreateTicketResponseDto> {
+    const ticket = await this.ticketsService.createTicket(
+      userId,
+      priority ?? false,
+    );
 
-    const state: QueueState = await this.queueService.getQueueState(userId);
-
-    const waitingTickets: WaitingTicket[] =
-      await this.ticketsService.getWaitingTickets(userId);
-
-    const position = waitingTickets.findIndex((t) => t.id === ticket.id) + 1;
-
-    const estimatedWait = position * state.averageTime;
-
-    await this.gateway.emitQueueUpdate(userId);
-    await this.gateway.emitPublicQueueUpdate(userId);
+    this.publisher.notify(userId);
 
     return {
       code: ticket.code,
-      position,
-      estimatedWait,
+      priority: ticket.priority,
+      publicToken: ticket.publicToken!,
+      ...(await this.queueService.getWaitEstimate(ticket)),
     };
   }
 }
