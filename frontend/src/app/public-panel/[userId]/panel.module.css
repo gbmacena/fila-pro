@@ -84,7 +84,7 @@
 .counters h2 {
   font-size: calc(var(--u) * 3.2);
 }
-/* Cinco por linha; acima de dez balcões, dez por linha e menores. */
+/* Cinco por linha; acima de dez balcões, sete por linha e menores. */
 .counters ul {
   --t: 1;
   display: grid;
@@ -92,8 +92,8 @@
   gap: calc(var(--u) * 1.2);
 }
 .counters ul:has(li:nth-child(11)) {
-  --t: 0.52;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  --t: 0.58;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .counters li {
   display: flex;
