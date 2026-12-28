@@ -133,6 +133,31 @@ describe('Balcões (e2e)', () => {
         A003: 'CALLING',
       });
     });
+
+    it('fila cheia em outra conta não conta: a minha está vazia', async () => {
+      const mine = await setup({});
+      const other = await setup({ tickets: 3 });
+
+      const res = await mine.act('call-next');
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('QUEUE_EMPTY');
+      expect(await other.statuses()).toMatchObject({ A001: 'WAITING' });
+    });
+
+    it('quem ficou esperando em outro dia não é chamado', async () => {
+      const { act, statuses, userId } = await setup({});
+      await openTicket(userId, null, {
+        status: 'WAITING',
+        day: '2020-01-01',
+      });
+
+      const res = await act('call-next');
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('QUEUE_EMPTY');
+      expect(await statuses()).toEqual({ A900: 'WAITING' });
+    });
   });
 
   describe('chamar de novo', () => {
