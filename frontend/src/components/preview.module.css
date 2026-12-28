@@ -33,25 +33,52 @@
   background: var(--tinta);
   color: var(--placa);
 }
-.screen[data-estado="apagada"] .head {
-  font-size: 3.6cqi;
-  line-height: 1.1;
-  white-space: normal;
-  background: var(--tinta);
-  color: var(--papel);
-}
-.message {
+/* A senha e, ao lado, para onde ir. Em pé, embaixo. */
+.now {
   display: grid;
-  place-content: center;
-  padding: 3cqi;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
   background: var(--placa);
   color: var(--tinta);
-  font-size: 10cqi;
-  font-weight: 900;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-  text-align: center;
-  text-wrap: balance;
+}
+.screen[data-estado="chamando"] .now {
+  background: var(--tinta);
+  color: var(--placa);
+}
+.where {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.6em;
+  margin: 3cqi 0;
+  border-left: 0.3cqi dashed currentColor;
+  font-size: 4.6cqi;
+  font-weight: 800;
+  line-height: 1;
+}
+.where strong {
+  font-size: 3.2em;
+}
+.counters {
+  display: flex;
+  align-items: center;
+  gap: 3cqi;
+  padding: 2cqi 3cqi 0;
+  color: var(--papel);
+  font-size: 3.2cqi;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 1cqi;
+}
+.counter > span {
+  top: 0;
+  padding: 0.42em 0.5em 0.24em;
+  background: var(--placa);
+  color: var(--tinta);
+  font-size: 2.3cqi;
 }
 .next {
   display: grid;
@@ -61,7 +88,7 @@
   padding: 2.4cqi 3cqi;
   color: var(--papel);
 }
-.screen[data-estado="chamando"] .next {
+.screen[data-estado="chamando"] .under {
   border-top: 0.4cqi solid var(--placa);
 }
 .next > span {
@@ -81,11 +108,24 @@
 .strip li span {
   font-size: 5cqi;
 }
-.screen[data-estado="apagada"] .strip li {
-  background: #a9a9a4;
-}
 .tvUpright .screen {
-  grid-template-rows: auto minmax(0, 0.62fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 0.8fr) minmax(0, 1fr);
+}
+.tvUpright .now {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.tvUpright .where {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 5cqi;
+  padding: 3cqi 0;
+  border-top: 0.6cqi dashed currentColor;
+  border-left: 0;
+  font-size: 8cqi;
+}
+.tvUpright .where strong {
+  font-size: 1.5em;
 }
 .tvUpright .head {
   flex-direction: column;
@@ -97,6 +137,7 @@
   --folga: 5cqi;
 }
 .tvUpright .next {
+  height: 100%;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   padding: 5cqi;
@@ -147,20 +188,24 @@
 }
 .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 1cqi;
   padding: 2cqi 4cqi 2.6cqi;
 }
+.row {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 1cqi;
+}
 .call {
-  grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   padding: 2cqi 2.4cqi;
   border-radius: var(--radius);
   background: var(--tinta);
   color: var(--papel);
-  font-size: 3.6cqi;
+  font-size: 3.4cqi;
   font-weight: 900;
   line-height: 1.1;
 }
@@ -179,7 +224,7 @@
   line-height: 1.2;
   text-align: center;
 }
-.small:nth-child(2) {
+.ticket {
   background: var(--placa);
 }
 .line {
@@ -217,9 +262,67 @@
   font-size: 3.6cqi;
 }
 
+/* Celular de quem espera */
+.phone {
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: var(--placa);
+  color: var(--tinta);
+}
+.phoneIn {
+  --folga: 0px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 0.6fr) minmax(0, 1fr);
+  gap: 4cqi;
+  height: 100%;
+  padding: 9cqi 7cqi;
+}
+.phoneIn[data-estado="chamando"] {
+  background: var(--tinta);
+  color: var(--placa);
+}
+.phoneIn > b {
+  font-size: 8cqi;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.phoneIn[data-estado="chamando"] > b {
+  font-size: 15cqi;
+  font-weight: 900;
+  line-height: 1;
+}
+.phoneNews {
+  display: grid;
+  align-content: start;
+  gap: 2cqi;
+  padding-top: 7cqi;
+  border-top: 0.8cqi dashed currentColor;
+  font-size: 6cqi;
+}
+.phoneNews > strong {
+  font-size: 12cqi;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.phoneCounter {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: 14cqi;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+.phoneCounter strong {
+  font-size: 2em;
+}
+
 /* Miniatura estreita: some o que ficaria ilegível e o resto cresce. */
 @container (max-width: 560px) {
   .wait,
+  .actions > .row:first-child,
   .deskStrip li:nth-child(n + 6) {
     display: none;
   }

@@ -57,7 +57,8 @@
 }
 .uses h2,
 .desk h2,
-.screens h2 {
+.screens h2,
+.phones h2 {
   font-size: var(--t-secao);
   font-weight: 900;
 }
@@ -100,7 +101,8 @@
   padding: var(--e-6) 0 var(--e-6) var(--margem);
 }
 .desk p,
-.about p {
+.about p,
+.phones p {
   margin-top: var(--e-2);
   max-width: 32rem;
   font-size: var(--t-guia);
@@ -135,6 +137,23 @@
   grid-column: 1 / -1;
 }
 
+.phones {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: var(--e-5);
+  padding: var(--e-6) var(--margem);
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 18rem));
+  justify-content: end;
+  gap: var(--e-4);
+}
+.pair > div {
+  border: 10px solid var(--tinta);
+}
+
 .end {
   display: flex;
   flex-wrap: wrap;
@@ -157,17 +176,26 @@
 @media (max-width: 860px) {
   .intro,
   .desk,
+  .phones,
   .screens {
     grid-template-columns: minmax(0, 1fr);
   }
   .uses,
   .desk,
   .screens,
+  .phones,
   .end {
     padding-block: var(--e-5);
   }
   .desk {
     gap: var(--e-4);
+  }
+  .pair {
+    justify-content: start;
+    gap: var(--e-2);
+  }
+  .pair > div {
+    border-width: 6px;
   }
   .tall {
     grid-row: auto;
