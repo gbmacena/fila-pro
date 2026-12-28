@@ -8,6 +8,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { CORS_ORIGINS, QueueEvents } from '../common/constants/app.constants';
+import { hasNullCharacter } from '../common/pipes/null-character.pipe';
 import { PrismaService } from '../prisma/prisma.service';
 import { CounterPresence } from './counter-presence';
 import { Audience, PhoneData, QueuePublisher, room } from './queue.publisher';
@@ -20,7 +21,7 @@ interface Seat {
 }
 
 const isText = (value: unknown): value is string =>
-  typeof value === 'string' && value !== '';
+  typeof value === 'string' && value !== '' && !hasNullCharacter(value);
 
 /*
  * Só recebe conexões e põe cada uma na sua sala. Nenhuma tela manda comando por aqui:
