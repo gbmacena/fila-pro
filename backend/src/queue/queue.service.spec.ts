@@ -10,7 +10,7 @@ import {
   TicketAlreadyCalledException,
   TicketNotFoundException,
 } from '../common/exceptions/custom.exceptions';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, Logger } from '@nestjs/common';
 
 describe('QueueService', () => {
   let service: QueueService;
@@ -66,8 +66,8 @@ describe('QueueService', () => {
         update: jest.fn(),
         updateMany: jest.fn(),
       },
-      $transaction: jest.fn((run: (tx: unknown) => unknown) =>
-        run(mockPrismaService),
+      $transaction: jest.fn((run) =>
+        Array.isArray(run) ? Promise.all(run) : run(mockPrismaService),
       ),
     };
 
@@ -134,6 +134,27 @@ describe('QueueService', () => {
       const result = await service.getQueueState(mockUserId);
 
       expect(result.averageTime).toBe(DEFAULT_AVERAGE_TIME);
+    });
+  });
+
+  describe('getWaitEstimate', () => {
+    it('should count who is ahead', async () => {
+      fillQueue({ finished: [done(10)] });
+
+      await expect(service.getWaitEstimate(mockTickets[1])).resolves.toEqual({
+        position: 3,
+        estimatedWait: 30,
+      });
+    });
+
+    it('should answer with nulls when the queue cannot be read', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      prismaService.$transaction.mockRejectedValue(new Error('database down'));
+
+      await expect(service.getWaitEstimate(mockTickets[1])).resolves.toEqual({
+        position: null,
+        estimatedWait: null,
+      });
     });
   });
 

@@ -27,7 +27,7 @@ export function isSessionError(message: string | null): boolean {
   return message === "Unauthorized" || !!message?.startsWith("Sessão expirada");
 }
 
-export function formatWait(minutes: number | undefined): string {
+export function formatWait(minutes: number | null): string {
   const total = minutes || 0;
   if (total < 60) return `${total} ${total === 1 ? "minuto" : "minutos"}`;
   const rest = total % 60;

@@ -65,19 +65,23 @@ export default function QueueEntry() {
             >
               {ticket.code}
             </p>
-            <div className="picote" />
-            <dl className="grid gap-2 text-xl">
-              <div className="flex justify-between gap-4">
-                <dt>Posição na fila</dt>
-                <dd className="font-extrabold">{ticket.position}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt>Espera estimada</dt>
-                <dd className="font-extrabold">
-                  {formatWait(ticket.estimatedWait)}
-                </dd>
-              </div>
-            </dl>
+            {ticket.position !== null && (
+              <>
+                <div className="picote" />
+                <dl className="grid gap-2 text-xl">
+                  <div className="flex justify-between gap-4">
+                    <dt>Posição na fila</dt>
+                    <dd className="font-extrabold">{ticket.position}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt>Espera estimada</dt>
+                    <dd className="font-extrabold">
+                      {formatWait(ticket.estimatedWait)}
+                    </dd>
+                  </div>
+                </dl>
+              </>
+            )}
             <Button
               variant="outline"
               size="lg"

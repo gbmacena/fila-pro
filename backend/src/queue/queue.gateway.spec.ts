@@ -1,13 +1,14 @@
 import { Socket } from 'socket.io';
 import { JwtService } from '@nestjs/jwt';
 import { QueueGateway } from './queue.gateway';
-import { QueueService } from './queue.service';
+import { QueuePublisher } from './queue.publisher';
 
 describe('QueueGateway', () => {
-  const getPublicQueueState = jest.fn();
+  const welcome = jest.fn();
+  const jwt = new JwtService({ secret: 'segredo' });
   const gateway = new QueueGateway(
-    { getPublicQueueState } as unknown as QueueService,
-    {} as JwtService,
+    { welcome } as unknown as QueuePublisher,
+    jwt,
   );
   const connect = (auth: Record<string, unknown>) => {
     const client = {
@@ -19,25 +20,28 @@ describe('QueueGateway', () => {
     return client;
   };
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-  });
+  beforeEach(() => jest.clearAllMocks());
 
-  it('should refuse a userId that is not text', () => {
-    const client = connect({ userId: { not: '' } });
+  it.each([
+    ['userId que não é texto', { userId: { not: '' } }],
+    ['token inválido', { token: 'abc' }],
+    ['token que não é texto', { token: { not: '' } }],
+    ['nada', {}],
+  ])('desconecta: %s', (_, auth) => {
+    const client = connect(auth);
 
     expect(client.disconnect).toHaveBeenCalled();
     expect(client.join).not.toHaveBeenCalled();
-    expect(getPublicQueueState).not.toHaveBeenCalled();
+    expect(welcome).not.toHaveBeenCalled();
   });
 
-  it('should disconnect the client when the queue cannot be read', async () => {
-    getPublicQueueState.mockRejectedValue(new Error('database down'));
+  it('separa o painel da tela pública', () => {
+    const desk = connect({ token: jwt.sign({ sub: 'conta-1' }) });
+    expect(desk.join).toHaveBeenCalledWith('staff:conta-1');
+    expect(welcome).toHaveBeenLastCalledWith('conta-1', desk, 'staff');
 
-    const client = connect({ userId: 'user-123' });
-    await new Promise((resolve) => setImmediate(resolve));
-
-    expect(client.disconnect).toHaveBeenCalled();
+    const tv = connect({ userId: 'conta-1' });
+    expect(tv.join).toHaveBeenCalledWith('panel:conta-1');
+    expect(welcome).toHaveBeenLastCalledWith('conta-1', tv, 'panel');
   });
 });

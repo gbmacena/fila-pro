@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ITicketsService } from '../common/interfaces/services.interface';
 import { queueDay } from '../common/queue-day';
 import {
   TICKET_CODE_PREFIX,
@@ -8,7 +7,7 @@ import {
 } from '../common/constants/app.constants';
 
 @Injectable()
-export class TicketsService implements ITicketsService {
+export class TicketsService {
   constructor(private prisma: PrismaService) {}
 
   async createTicket(userId: string) {
@@ -48,12 +47,5 @@ export class TicketsService implements ITicketsService {
         }
       }
     }
-  }
-
-  getWaitingTickets(userId: string) {
-    return this.prisma.ticket.findMany({
-      where: { status: 'WAITING', userId, day: queueDay() },
-      orderBy: { createdAt: 'asc' },
-    });
   }
 }

@@ -8,16 +8,21 @@ export class CreateTicketResponseDto {
   code: string;
 
   @ApiProperty({
-    description: 'Posição atual na fila',
+    description: 'Posição atual na fila. Nula se não deu para calcular',
     example: 3,
+    nullable: true,
+    type: Number,
   })
-  position: number;
+  position: number | null;
 
   @ApiProperty({
-    description: 'Tempo estimado de espera em minutos',
+    description:
+      'Tempo estimado de espera em minutos. Nulo se não deu para calcular',
     example: 15,
+    nullable: true,
+    type: Number,
   })
-  estimatedWait: number;
+  estimatedWait: number | null;
 }
 
 export class TicketPositionDto {

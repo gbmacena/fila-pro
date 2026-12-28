@@ -30,10 +30,11 @@ export interface QueueState {
   estimatedWait: number;
 }
 
+/* A posição vem nula quando a senha foi gerada, mas a conta da fila falhou. */
 export interface TicketResponse {
   code: string;
-  position: number;
-  estimatedWait?: number;
+  position: number | null;
+  estimatedWait: number | null;
 }
 
 // Context Types

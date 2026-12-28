@@ -1,6 +1,6 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Prisma, Ticket } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { IQueueService } from '../common/interfaces/services.interface';
 import { queueDay } from '../common/queue-day';
 import {
   AVERAGE_TIME_SAMPLE,
@@ -13,53 +13,86 @@ import {
   TicketNotFoundException,
 } from '../common/exceptions/custom.exceptions';
 
+const STAFF_NEXT_LIMIT = 20;
+const PANEL_NEXT_LIMIT = 5;
+
 @Injectable()
-export class QueueService implements IQueueService {
+export class QueueService {
+  private readonly logger = new Logger(QueueService.name);
+
   constructor(private prisma: PrismaService) {}
 
   async getQueueState(userId: string) {
-    return this.getQueueStateInternal(userId, 20);
+    return (await this.getSnapshot(userId)).staff;
   }
 
   async getPublicQueueState(userId: string) {
-    return this.getQueueStateInternal(userId, 5);
+    return (await this.getSnapshot(userId)).panel;
   }
 
-  private async getQueueStateInternal(userId: string, nextLimit: number) {
+  // Uma transação só: lidas em separado, uma senha poderia aparecer em duas listas ou em nenhuma.
+  async getSnapshot(userId: string) {
     const day = queueDay();
-    const [waiting, total, calling, averageTime] = await Promise.all([
-      this.prisma.ticket.findMany({
-        where: { status: 'WAITING', userId, day },
-        orderBy: { createdAt: 'asc' },
-        take: nextLimit,
-      }),
-      this.prisma.ticket.count({ where: { status: 'WAITING', userId, day } }),
-      this.prisma.ticket.findFirst({
-        where: { status: 'CALLING', userId, day },
-      }),
-      this.getAverageTime(userId),
-    ]);
+    const [waiting, total, calling, finished] = await this.prisma.$transaction(
+      [
+        this.prisma.ticket.findMany({
+          where: { status: 'WAITING', userId, day },
+          orderBy: { createdAt: 'asc' },
+          take: STAFF_NEXT_LIMIT,
+        }),
+        this.prisma.ticket.count({ where: { status: 'WAITING', userId, day } }),
+        this.prisma.ticket.findFirst({
+          where: { status: 'CALLING', userId, day },
+        }),
+        this.lastFinished(userId),
+      ],
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
 
-    const current = calling?.code || null;
-    const next = waiting.map((t, index) => ({
-      code: t.code,
-      position: index + 1,
-      estimatedWait: (index + 1) * averageTime,
-    }));
-    const estimatedWait = total * averageTime;
-
-    return {
-      current,
-      next,
+    const averageTime = averageMinutes(finished);
+    const staff = {
+      current: calling?.code ?? null,
+      next: waiting.map((ticket, index) => ({
+        code: ticket.code,
+        position: index + 1,
+        estimatedWait: (index + 1) * averageTime,
+      })),
       total,
       averageTime,
-      estimatedWait,
+      estimatedWait: total * averageTime,
     };
+
+    return {
+      staff,
+      panel: { ...staff, next: staff.next.slice(0, PANEL_NEXT_LIMIT) },
+    };
+  }
+
+  // A senha já existe: se a conta falhar, quem pediu recebe o número mesmo assim.
+  async getWaitEstimate(ticket: Ticket) {
+    try {
+      const [ahead, finished] = await this.prisma.$transaction([
+        this.prisma.ticket.count({
+          where: {
+            status: 'WAITING',
+            userId: ticket.userId,
+            day: ticket.day,
+            createdAt: { lt: ticket.createdAt },
+          },
+        }),
+        this.lastFinished(ticket.userId),
+      ]);
+      const position = ahead + 1;
+      return { position, estimatedWait: position * averageMinutes(finished) };
+    } catch (error) {
+      this.logger.error('A posição falhou', (error as Error)?.stack);
+      return { position: null, estimatedWait: null };
+    }
   }
 
   async callNext(userId: string) {
     const day = queueDay();
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const nextTicket = await tx.ticket.findFirst({
         where: { status: 'WAITING', userId, day },
         orderBy: { createdAt: 'asc' },
@@ -83,9 +116,9 @@ export class QueueService implements IQueueService {
         where: { status: 'CALLING', userId, day, id: { not: nextTicket.id } },
         data: { status: 'DONE', finishedAt: new Date() },
       });
-    });
 
-    return this.getQueueState(userId);
+      return { current: nextTicket.code };
+    });
   }
 
   async finish(userId: string) {
@@ -105,7 +138,7 @@ export class QueueService implements IQueueService {
       data: { status: 'DONE', finishedAt: new Date() },
     });
 
-    return this.getQueueState(userId);
+    return { current: null };
   }
 
   async getMyPosition(ticketCode: string, userId: string) {
@@ -140,7 +173,7 @@ export class QueueService implements IQueueService {
     });
     const position = ahead + 1;
 
-    const averageTime = await this.getAverageTime(userId);
+    const averageTime = averageMinutes(await this.lastFinished(userId));
     const estimatedWait = position * averageTime;
 
     return {
@@ -151,22 +184,26 @@ export class QueueService implements IQueueService {
     };
   }
 
-  private async getAverageTime(userId: string): Promise<number> {
-    const lastDone = await this.prisma.ticket.findMany({
+  private lastFinished(userId: string) {
+    return this.prisma.ticket.findMany({
       where: { status: 'DONE', userId, finishedAt: { not: null } },
       orderBy: { finishedAt: 'desc' },
       take: AVERAGE_TIME_SAMPLE,
       select: { calledAt: true, finishedAt: true },
     });
-
-    const minutes = lastDone
-      .filter((t) => t.calledAt && t.finishedAt)
-      .map((t) => (t.finishedAt!.getTime() - t.calledAt!.getTime()) / 60000)
-      .filter((time) => time <= MAX_SERVICE_MINUTES);
-
-    if (minutes.length === 0) return DEFAULT_AVERAGE_TIME;
-
-    const sum = minutes.reduce((total, time) => total + time, 0);
-    return Math.max(Math.round(sum / minutes.length), 1);
   }
+}
+
+function averageMinutes(
+  finished: Pick<Ticket, 'calledAt' | 'finishedAt'>[],
+): number {
+  const minutes = finished
+    .filter((t) => t.calledAt && t.finishedAt)
+    .map((t) => (t.finishedAt!.getTime() - t.calledAt!.getTime()) / 60000)
+    .filter((time) => time <= MAX_SERVICE_MINUTES);
+
+  if (minutes.length === 0) return DEFAULT_AVERAGE_TIME;
+
+  const sum = minutes.reduce((total, time) => total + time, 0);
+  return Math.max(Math.round(sum / minutes.length), 1);
 }

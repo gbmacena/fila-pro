@@ -72,24 +72,4 @@ describe('TicketsService', () => {
       });
     });
   });
-
-  describe('getWaitingTickets', () => {
-    it('should return only waiting tickets', async () => {
-      const tickets = [{ ...mockTicket, status: 'WAITING' }];
-      jest.mocked(prismaService.ticket.findMany).mockResolvedValue(tickets);
-
-      const result = await service.getWaitingTickets(mockUserId);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].status).toBe('WAITING');
-      expect(prismaService.ticket.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUserId,
-          status: 'WAITING',
-          day: queueDay(),
-        },
-        orderBy: { createdAt: 'asc' },
-      });
-    });
-  });
 });

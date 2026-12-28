@@ -2,7 +2,7 @@ import { Controller, Get, Post, UseGuards, Param } from '@nestjs/common';
 import { QueueService } from './queue.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserId } from '../common/decorators/user-id.decorator';
-import { QueueGateway } from './queue.gateway';
+import { QueuePublisher } from './queue.publisher';
 import { QueueStateDto, PublicQueueStateDto } from './dto/queue.dto';
 import { TicketPositionDto } from '../tickets/dto/ticket.dto';
 import {
@@ -18,7 +18,7 @@ import {
 export class QueueController {
   constructor(
     private readonly queueService: QueueService,
-    private readonly gateway: QueueGateway,
+    private readonly publisher: QueuePublisher,
   ) {}
 
   @Get('state')
@@ -78,8 +78,7 @@ export class QueueController {
   @ApiResponse({ status: 409, description: 'Outro atendente já chamou' })
   async callNext(@UserId() userId: string) {
     const result = await this.queueService.callNext(userId);
-    await this.gateway.emitQueueUpdate(userId);
-    await this.gateway.emitPublicQueueUpdate(userId);
+    this.publisher.notify(userId);
     return result;
   }
 
@@ -87,8 +86,7 @@ export class QueueController {
   @UseGuards(JwtAuthGuard)
   async finish(@UserId() userId: string) {
     const result = await this.queueService.finish(userId);
-    await this.gateway.emitQueueUpdate(userId);
-    await this.gateway.emitPublicQueueUpdate(userId);
+    this.publisher.notify(userId);
     return result;
   }
 }
