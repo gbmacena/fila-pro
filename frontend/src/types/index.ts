@@ -18,16 +18,42 @@ export interface ApiResponse<T> {
   timestamp: string;
 }
 
-export interface QueueState {
-  current: string | null;
-  next: Array<{
+/* `version` soma 1 a cada ação: toda ação manda a versão que a tela estava mostrando. */
+export interface CounterView {
+  id: string;
+  number: number;
+  active: boolean;
+  version: number;
+  current: null | {
+    id: string;
     code: string;
+    priority: boolean;
+    callCount: number;
+    calledAt: string | null;
+    /* Senha de outro dia, ainda aberta. */
+    stale: boolean;
+  };
+}
+
+/* O que o painel do atendente recebe. */
+export interface StaffState {
+  counters: CounterView[];
+  next: {
+    id: string;
+    code: string;
+    priority: boolean;
     position: number;
     estimatedWait: number;
-  }>;
+  }[];
   total: number;
   averageTime: number;
-  estimatedWait: number;
+}
+
+/* O que a tela pública recebe. A última chamada vem primeiro. */
+export interface PanelState {
+  calls: { code: string; counter: number; callCount: number }[];
+  next: { code: string }[];
+  total: number;
 }
 
 /* A posição vem nula quando a senha foi gerada, mas a conta da fila falhou. */

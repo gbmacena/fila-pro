@@ -1,4 +1,4 @@
-import type { ApiResponse } from "@/types";
+import type { ApiResponse, CounterView } from "@/types";
 import { API_CONFIG, ERROR_MESSAGES } from "./config";
 
 /* Erro de um pedido à API. `status` 0 quer dizer que nenhuma resposta válida chegou. */
@@ -7,6 +7,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code?: string,
+    /* O balcão como está no servidor, quando a ação foi recusada por ele ter mudado. */
+    readonly counter?: CounterView,
   ) {
     super(message);
     this.name = "ApiError";
@@ -60,6 +62,7 @@ export async function api<T>(
         `HTTP ${response.status}`,
       response.status,
       error?.code,
+      error?.counter,
     );
   }
 

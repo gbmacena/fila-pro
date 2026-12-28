@@ -1,190 +1,54 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { QueueState } from "@/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CounterView, StaffState } from "@/types";
+import { mergeCounter, mergeStaffState } from "@/lib/staff-state";
 import { queueService } from "@/services/queue";
-import { webSocketService, type ConnectionStatus } from "@/services/socket";
-import { STORAGE_KEYS } from "@/lib/config";
+import { openSocket, type ConnectionStatus } from "@/services/socket";
 
-interface UseQueueStateOptions {
-  autoConnect?: boolean;
-  onError?: (error: Error) => void;
-}
+/* O estado da fila e dos balcões, sempre o mais novo entre HTTP, avisos e respostas das ações. */
+export function useQueueState(token: string | null) {
+  const [state, setState] = useState<StaffState | null>(null);
+  const [connection, setConnection] = useState<ConnectionStatus>("connecting");
+  const [error, setError] = useState<unknown>(null);
+  const updates = useRef(0);
 
-interface UseQueueStateReturn {
-  queueState: QueueState;
-  isConnected: boolean;
-  connection: ConnectionStatus | "connecting";
-  hasData: boolean;
-  isLoading: boolean;
-  error: string | null;
-  callNext: () => Promise<void>;
-  finish: () => Promise<void>;
-  refetch: () => Promise<void>;
-  connect: () => Promise<void>;
-  disconnect: () => void;
-}
-
-const initialQueueState: QueueState = {
-  current: null,
-  next: [],
-  total: 0,
-  averageTime: 0,
-  estimatedWait: 0,
-};
-
-export const useQueueState = (
-  token?: string | null,
-  options: UseQueueStateOptions = {},
-): UseQueueStateReturn => {
-  const { autoConnect = true, onError } = options;
-
-  const [queueState, setQueueState] = useState<QueueState>(initialQueueState);
-  const [isConnected, setIsConnected] = useState(false);
-  const [connection, setConnection] = useState<
-    ConnectionStatus | "connecting"
-  >("connecting");
-  const [hasData, setHasData] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const tokenRef = useRef(token);
-  tokenRef.current = token;
-
-  // Aviso de uma ação recusada fica na tela até a próxima ação.
-  const actionFailed = useRef(false);
-
-  const handleError = useCallback(
-    (error: Error) => {
-      setError(error.message);
-      onError?.(error);
-    },
-    [onError],
-  );
-
-  const fetchQueueState = useCallback(async () => {
-    try {
-      setIsLoading(true);
+  const refetch = useCallback((): Promise<void> => {
+    if (!token) return Promise.resolve();
+    const before = updates.current;
+    return queueService.getState(token).then((data) => {
       setError(null);
-      actionFailed.current = false;
-
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
+      // Um aviso que chegou no meio do caminho é mais novo que esta resposta.
+      if (updates.current === before) {
+        setState((prev) => mergeStaffState(prev, data));
       }
+    }, setError);
+  }, [token]);
 
-      const data = await queueService.getAdminState(authToken);
-      setQueueState({ ...initialQueueState, ...data });
-      setHasData(true);
-    } catch (error) {
-      handleError(error as Error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [handleError]);
-
-  const connect = useCallback(async () => {
-    try {
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      const connected = webSocketService.connect(authToken);
-      let dropped = false;
-      webSocketService.onConnectionChange((status) => {
-        setConnection(status);
-        setIsConnected(status === "online");
-        // Quem ficou sem conexão perdeu atualizações: busca a fila ao voltar.
-        if (status === "online" && dropped) void fetchQueueState();
-        dropped = status !== "online";
-      });
-
-      // Antes de esperar a conexão: ela pode demorar, e a primeira atualização não pode se perder.
-      webSocketService.onQueueUpdate((data: QueueState) => {
-        setQueueState({ ...initialQueueState, ...data });
-        setHasData(true);
-        if (!actionFailed.current) setError(null);
-      });
-
-      await connected;
-      setIsConnected(true);
-    } catch (error) {
-      handleError(error as Error);
-    }
-  }, [handleError, fetchQueueState]);
-
-  const disconnect = useCallback(() => {
-    webSocketService.disconnect();
-    setIsConnected(false);
+  const applyCounter = useCallback((counter: CounterView) => {
+    setState((prev) => prev && mergeCounter(prev, counter));
   }, []);
 
-  const callNext = useCallback(async () => {
-    try {
-      setError(null);
-      actionFailed.current = false;
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      await queueService.callNext(authToken);
-    } catch (error) {
-      actionFailed.current = true;
-      handleError(error as Error);
-      throw error;
-    }
-  }, [handleError]);
-
-  const finish = useCallback(async () => {
-    try {
-      setError(null);
-      actionFailed.current = false;
-      const authToken =
-        tokenRef.current || localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!authToken) {
-        throw new Error("Token de autenticação não encontrado");
-      }
-
-      await queueService.finish(authToken);
-    } catch (error) {
-      actionFailed.current = true;
-      handleError(error as Error);
-      throw error;
-    }
-  }, [handleError]);
-
-  const refetch = useCallback(async () => {
-    await fetchQueueState();
-  }, [fetchQueueState]);
-
   useEffect(() => {
-    if (autoConnect) {
-      connect();
-      fetchQueueState();
-    }
+    if (!token) return;
+    const close = openSocket({
+      auth: { token },
+      onStatus: (status) => {
+        setConnection(status);
+        // A recusa pode ser a sessão que terminou: a resposta por HTTP diz.
+        if (status === "refused") void refetch();
+      },
+      on: {
+        queueUpdate: (data: StaffState) => {
+          updates.current++;
+          setError(null);
+          setState((prev) => mergeStaffState(prev, data));
+        },
+      },
+    });
+    void refetch();
+    return close;
+  }, [token, refetch]);
 
-    return () => {
-      if (autoConnect) {
-        disconnect();
-      }
-    };
-  }, [autoConnect, connect, disconnect, fetchQueueState]);
-
-  return {
-    queueState,
-    isConnected,
-    connection,
-    hasData,
-    isLoading,
-    error,
-    callNext,
-    finish,
-    refetch,
-    connect,
-    disconnect,
-  };
-};
+  return { state, connection, error, refetch, applyCounter };
+}

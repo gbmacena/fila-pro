@@ -11,7 +11,7 @@ interface UseTicketOptions {
 interface UseTicketReturn {
   ticket: TicketResponse | null;
   isLoading: boolean;
-  error: string | null;
+  error: unknown;
   createTicket: () => Promise<TicketResponse | null>;
   reset: () => void;
 }
@@ -21,7 +21,7 @@ export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
 
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const createTicket = useCallback(async (): Promise<TicketResponse | null> => {
     try {
@@ -39,11 +39,9 @@ export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
       onSuccess?.(newTicket);
       return newTicket;
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Erro ao criar ticket";
-      setError(errorMessage);
-      onError?.(new Error(errorMessage));
-      throw new Error(errorMessage);
+      setError(err);
+      onError?.(err as Error);
+      throw err;
     } finally {
       setIsLoading(false);
     }

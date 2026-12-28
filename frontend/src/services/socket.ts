@@ -1,112 +1,48 @@
-import { io, Socket } from "socket.io-client";
-import { QueueState } from "@/types";
+import { io } from "socket.io-client";
 import { API_CONFIG } from "@/lib/config";
 
-type QueueUpdateCallback = (data: QueueState) => void;
+/* "refused": foi o servidor que encerrou. A tela tenta de novo sozinha nos dois casos. */
+export type ConnectionStatus =
+  "connecting" | "online" | "reconnecting" | "refused";
 
-export type ConnectionStatus = "online" | "reconnecting" | "offline";
+const REFUSED_RETRY_MS = 3000;
 
-export class WebSocketService {
-  private socket: Socket | null = null;
-  private reconnectDelay = 1000;
-  private maxReconnectDelay = 5000;
-  private refusedRetryDelay = 3000;
-
-  connect(token?: string, userId?: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if (this.socket?.connected) {
-        resolve();
-        return;
-      }
-
-      const WS_URL = API_CONFIG.WS_URL;
-
-      try {
-        this.socket = io(WS_URL, {
-          auth: token ? { token } : userId ? { userId } : undefined,
-          timeout: 5000,
-          reconnection: true,
-          // A TV fica ligada sem ninguém por perto: nunca desiste de voltar.
-          reconnectionAttempts: Infinity,
-          reconnectionDelay: this.reconnectDelay,
-          reconnectionDelayMax: this.maxReconnectDelay,
-        });
-
-        this.socket.on("connect", () => {
-          console.log("Conectado ao WebSocket");
-          resolve();
-        });
-
-        this.socket.on("disconnect", (reason) => {
-          console.log("Desconectado do WebSocket:", reason);
-
-          // Quando é o servidor que encerra, o socket.io não tenta de novo.
-          // Na tela pública (sem token) ninguém está por perto para recarregar.
-          if (reason === "io server disconnect" && !token) {
-            const socket = this.socket;
-            setTimeout(() => {
-              if (socket && this.socket === socket) socket.connect();
-            }, this.refusedRetryDelay);
-          }
-        });
-
-        this.socket.on("connect_error", (error) => {
-          console.error("Erro de conexão WebSocket:", error);
-        });
-      } catch {
-        reject(new Error("Erro ao inicializar WebSocket"));
-      }
-    });
-  }
-
-  disconnect(): void {
-    if (this.socket) {
-      this.socket.disconnect();
-      this.socket = null;
-    }
-  }
-
-  /* Avisa quando a conexão cai, volta ou é recusada pelo servidor. Chamar logo após connect(). */
-  onConnectionChange(callback: (status: ConnectionStatus) => void): void {
-    const socket = this.socket;
-    if (!socket) return;
-
-    socket.on("connect", () => callback("online"));
-    socket.on("disconnect", (reason) => {
-      if (reason === "io client disconnect") return;
-      callback(socket.active ? "reconnecting" : "offline");
-    });
-    socket.on("connect_error", () =>
-      callback(socket.active ? "reconnecting" : "offline"),
-    );
-  }
-
-  onQueueUpdate(callback: QueueUpdateCallback): void {
-    if (!this.socket) {
-      console.warn("WebSocket não conectado");
-      return;
-    }
-
-    this.socket.on("queueUpdate", callback);
-  }
-
-  onPublicQueueUpdate(callback: QueueUpdateCallback): void {
-    if (!this.socket) {
-      console.warn("WebSocket não conectado");
-      return;
-    }
-
-    this.socket.on("publicQueueUpdate", callback);
-  }
-
-  isConnected(): boolean {
-    return this.socket?.connected ?? false;
-  }
-
-  getConnectionState(): string {
-    if (!this.socket) return "disconnected";
-    return this.socket.connected ? "connected" : "connecting";
-  }
+interface SocketOptions {
+  /* Quem é esta tela: o servidor escolhe o que ela recebe. */
+  auth: Record<string, unknown>;
+  onStatus: (status: ConnectionStatus) => void;
+  /* O que fazer com cada aviso do servidor. */
+  on: Record<string, (data: never) => void>;
 }
 
-export const webSocketService = new WebSocketService();
+/* Abre a conexão ao vivo e devolve a função que a encerra. Por aqui só chegam avisos. */
+export function openSocket({ auth, onStatus, on }: SocketOptions): () => void {
+  const socket = io(API_CONFIG.WS_URL, {
+    auth,
+    forceNew: true,
+    timeout: 5000,
+    // A TV fica ligada sem ninguém por perto: nunca desiste de voltar.
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+  });
+  let retry: ReturnType<typeof setTimeout>;
+
+  socket.on("connect", () => onStatus("online"));
+  socket.on("connect_error", () => onStatus("reconnecting"));
+  socket.on("disconnect", (reason) => {
+    if (reason === "io client disconnect") return;
+    // Quando é o servidor que encerra, o socket.io não tenta de novo.
+    const refused = reason === "io server disconnect";
+    if (refused) retry = setTimeout(() => socket.connect(), REFUSED_RETRY_MS);
+    onStatus(refused ? "refused" : "reconnecting");
+  });
+  for (const [event, listener] of Object.entries(on)) {
+    socket.on(event, listener as (data: unknown) => void);
+  }
+
+  return () => {
+    clearTimeout(retry);
+    socket.disconnect();
+  };
+}

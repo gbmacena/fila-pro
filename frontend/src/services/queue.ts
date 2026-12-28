@@ -1,11 +1,34 @@
-import type { QueueState } from "@/types";
+import type { CounterView, StaffState } from "@/types";
 import { ACTION_TIMEOUT_MS, api } from "@/lib/api";
 
-const action = (path: string, token: string) =>
-  api<QueueState>(path, { method: "POST", token, timeout: ACTION_TIMEOUT_MS });
-
 export const queueService = {
-  getAdminState: (token: string) => api<QueueState>("/queue/state", { token }),
-  callNext: (token: string) => action("/queue/call-next", token),
-  finish: (token: string) => action("/queue/finish", token),
+  getState: (token: string) => api<StaffState>("/queue/state", { token }),
+};
+
+/* O balcão em que a ação acontece, com a versão que a tela estava mostrando. */
+type Target = Pick<CounterView, "id" | "version">;
+
+const change =
+  (method: "POST" | "PATCH", path = "") =>
+  (token: string, { id, version }: Target, extra?: object) =>
+    api<CounterView>(`/counters/${id}${path}`, {
+      method,
+      token,
+      body: { version, ...extra },
+      timeout: ACTION_TIMEOUT_MS,
+    });
+
+const update = change("PATCH");
+
+export const counterService = {
+  create: (token: string) =>
+    api<CounterView>("/counters", {
+      method: "POST",
+      token,
+      timeout: ACTION_TIMEOUT_MS,
+    }),
+  setActive: (token: string, counter: Target, active: boolean) =>
+    update(token, counter, { active }),
+  callNext: change("POST", "/call-next"),
+  finish: change("POST", "/finish"),
 };

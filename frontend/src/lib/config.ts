@@ -6,6 +6,7 @@ export const API_CONFIG = {
 export const STORAGE_KEYS = {
   TOKEN: "token",
   USER: "user",
+  COUNTER: "balcao",
 } as const;
 
 export const ERROR_MESSAGES = {

@@ -29,7 +29,7 @@ export default function QueueEntry() {
       const response = await ticketService.createTicket(token);
       setTicket(response);
     } catch (error: unknown) {
-      setNeedsLogin(error instanceof Error && isSessionError(error.message));
+      setNeedsLogin(isSessionError(error));
       setError(readableError(error));
     } finally {
       setLoading(false);

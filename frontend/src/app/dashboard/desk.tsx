@@ -1,0 +1,246 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import type { CounterView, StaffState } from "@/types";
+import { Plate } from "@/components/plate";
+import { Button } from "@/components/ui/button";
+import { useCounterActions } from "@/hooks/useCounterActions";
+import { useTicket } from "@/hooks/useTicket";
+import { formatWait, isSessionError, readableError } from "@/lib/messages";
+import styles from "./dashboard.module.css";
+
+interface DeskProps {
+  token: string;
+  state: StaffState;
+  counter: CounterView;
+  isLost: boolean;
+  loadError: unknown;
+  applyCounter: (counter: CounterView) => void;
+  refetch: () => Promise<void>;
+}
+
+/* O painel de um balcão: a senha dele, as ações e a fila de todos. */
+export function Desk({
+  token,
+  state,
+  counter,
+  isLost,
+  loadError,
+  applyCounter,
+  refetch,
+}: DeskProps) {
+  const {
+    busy,
+    error: actionError,
+    run,
+  } = useCounterActions({ token, counter, applyCounter, refetch });
+  const {
+    ticket,
+    createTicket,
+    isLoading: isIssuing,
+    error: issueError,
+    reset: resetTicket,
+  } = useTicket({ onSuccess: () => void refetch() });
+  const [calling, setCalling] = useState<string | null>(null);
+
+  const { next, total, counters } = state;
+  const { current } = counter;
+  const canCall = next.length > 0;
+  const nextCode = next[0]?.code ?? null;
+  const others = counters.filter(
+    ({ id, active, current }) => id !== counter.id && (active || current),
+  );
+
+  const callNext = useCallback(() => {
+    if (!canCall || busy) return;
+    setCalling(nextCode);
+    resetTicket();
+    void run("call");
+  }, [canCall, busy, nextCode, resetTicket, run]);
+
+  const finish = () => {
+    resetTicket();
+    void run("finish");
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "F2") return;
+      event.preventDefault();
+      if (!event.repeat) callNext();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [callNext]);
+
+  const handleCreateTicket = async () => {
+    try {
+      await createTicket();
+    } catch {
+      // O hook guarda o erro e a tela mostra.
+    }
+  };
+
+  const error = actionError ?? loadError;
+  const sessionEnded = isSessionError(error) || isSessionError(issueError);
+  const buttonCode = busy === "call" ? calling : nextCode;
+
+  return (
+    <main className={styles.body}>
+      <section className={styles.desk} aria-label="Atendimento">
+        <div className={styles.deskHead}>
+          <h1>Balcão {counter.number}</h1>
+          <p>
+            {current &&
+              (current.stale
+                ? "senha de outro dia, ainda aberta"
+                : "em atendimento")}
+          </p>
+        </div>
+
+        {current ? (
+          <Plate code={current.code} />
+        ) : (
+          <div className={styles.empty}>
+            <p>Ninguém em atendimento</p>
+          </div>
+        )}
+
+        <div className={styles.actions}>
+          {sessionEnded ? (
+            <div className="aviso" role="alert">
+              <span>{readableError(new Error("Unauthorized"))}</span>
+              <Link className="link" href="/login">
+                Entrar de novo
+              </Link>
+            </div>
+          ) : (
+            <>
+              {!!error && (
+                <div className="aviso" role="alert">
+                  <span>{readableError(error)}</span>
+                </div>
+              )}
+              {isLost && !error && (
+                <div className="aviso" role="alert">
+                  <span>
+                    A conexão ao vivo caiu. Tentando reconectar; a fila se
+                    atualiza sozinha na volta.
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            className={styles.call}
+            onClick={callNext}
+            onKeyDown={(event) => {
+              if (event.repeat) event.preventDefault();
+            }}
+            aria-disabled={!canCall || busy !== null}
+            aria-keyshortcuts="F2"
+          >
+            <span>{busy === "call" ? "Chamando" : "Chamar próxima"}</span>
+            {buttonCode && <strong className="num">{buttonCode}</strong>}
+          </button>
+          <div className={styles.second}>
+            <Button
+              variant="ticket"
+              size="lg"
+              onClick={handleCreateTicket}
+              disabled={isIssuing}
+            >
+              {isIssuing ? "Gerando" : "Gerar senha"}
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={finish}
+              disabled={!current || busy !== null}
+            >
+              {busy === "finish" ? "Finalizando" : "Finalizar atendimento"}
+            </Button>
+          </div>
+          {!!issueError && !sessionEnded && (
+            <div className="aviso" role="alert">
+              <span>{readableError(issueError)}</span>
+            </div>
+          )}
+          <div className={styles.notes}>
+            <p className={styles.issued} role="status">
+              {ticket ? (
+                <>
+                  <strong>{ticket.code}</strong> gerada. Avise a pessoa.
+                </>
+              ) : (
+                `Senha nova entra como ${total + 1}ª da fila.`
+              )}
+            </p>
+            <p className={styles.hint}>
+              {canCall ? (
+                <>
+                  Tecla <kbd>F2</kbd> chama a próxima
+                </>
+              ) : (
+                "Ninguém na fila para chamar."
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.queue} aria-label="Fila de espera">
+        <div className={styles.queueHead}>
+          <h2>Fila de espera</h2>
+          <p>
+            {total} {total === 1 ? "pessoa" : "pessoas"}
+          </p>
+        </div>
+
+        <div className={styles.scroll}>
+          {next.length > 0 ? (
+            <ol className="tira tira-em-pe">
+              {next.map((item, index) => (
+                <li key={item.id} className={`bilhete ${styles.row}`}>
+                  <span className="num">{item.code}</span>
+                  <p>
+                    {index === 0
+                      ? "é a próxima"
+                      : `cerca de ${formatWait(item.estimatedWait)}`}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className={styles.blank}>
+              <p>Ninguém esperando</p>
+              <p>Quando alguém chegar, gere uma senha.</p>
+            </div>
+          )}
+          {total > next.length && next.length > 0 && (
+            <p className={styles.rest}>
+              E mais {total - next.length} depois destas.
+            </p>
+          )}
+        </div>
+
+        {others.length > 0 && (
+          <div className={styles.others}>
+            <h3>Outros balcões</h3>
+            <ul>
+              {others.map(({ id, number, current }) => (
+                <li key={id}>
+                  <span>Balcão {number}</span>{" "}
+                  <strong>{current?.code ?? "livre"}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
