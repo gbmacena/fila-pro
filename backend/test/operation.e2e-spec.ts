@@ -149,6 +149,7 @@ describe('Operação (e2e)', () => {
       const { publicToken } = (await http.post('/tickets')).body.data;
       const res = await client(t.url).get(`/public/tickets/${publicToken}`);
       await client(t.url).get(`/queue/public-state/${userId}`);
+      await client(t.url).get('/health');
       await client(t.url).get(`/public/tickets/${publicToken}/x`);
       await until(() => lines.length >= 4);
 

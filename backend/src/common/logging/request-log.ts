@@ -22,6 +22,8 @@ export function requestLog(req: Request, res: Response, next: NextFunction) {
   res.on('close', () => {
     const route =
       (req.route as { path?: string } | undefined)?.path ?? '(sem rota)';
+    // A hospedagem confere a saúde a cada poucos segundos: só interessa quando falha.
+    if (route === '/health' && res.statusCode === 200) return;
     // Fechada sem terminar: quem pediu foi embora antes da resposta.
     const status = res.writableFinished ? res.statusCode : 'interrompido';
     const ms = Math.round(performance.now() - start);

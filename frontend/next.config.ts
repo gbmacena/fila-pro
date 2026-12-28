@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Só o Dockerfile pede "standalone": a publicação de hoje não muda.
+  output: process.env.NEXT_OUTPUT as NextConfig["output"],
   // O next dev criaria um AGENTS.md na pasta a cada execução.
   agentRules: false,
   experimental: { agentUpgrade: false },
