@@ -8,6 +8,7 @@ import {
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiData } from '../common/decorators/api-data.decorator';
+import { LimitByIp } from '../common/limits/limits';
 import { UserId } from '../common/decorators/user-id.decorator';
 import { PanelStateDto, StaffStateDto } from './dto/queue.dto';
 import { QueueService } from './queue.service';
@@ -28,6 +29,7 @@ export class QueueController {
   }
 
   @Get('public-state/:userId')
+  @LimitByIp(300)
   @ApiOperation({ summary: 'Chamadas e próximas senhas, para a tela pública' })
   @ApiParam({ name: 'userId', description: 'ID do estabelecimento' })
   @ApiData(200, PanelStateDto)

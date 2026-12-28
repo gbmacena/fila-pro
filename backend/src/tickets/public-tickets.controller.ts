@@ -2,6 +2,7 @@ import { Controller, Get, Header, Param } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ApiData } from '../common/decorators/api-data.decorator';
 import { TicketNotFoundException } from '../common/exceptions/custom.exceptions';
+import { LimitByIp } from '../common/limits/limits';
 import { TicketViewDto } from '../queue/dto/queue.dto';
 import { QueueService } from '../queue/queue.service';
 
@@ -11,6 +12,7 @@ export class PublicTicketsController {
   constructor(private readonly queue: QueueService) {}
 
   @Get(':token')
+  @LimitByIp(300)
   // O endereço é o segredo: não vai para outro site, para buscador nem para cache.
   @Header('Referrer-Policy', 'no-referrer')
   @Header('X-Robots-Tag', 'noindex')
