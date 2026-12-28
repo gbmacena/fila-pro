@@ -33,6 +33,9 @@
   min-height: 34rem;
   background: var(--placa);
 }
+.desk[data-estado="apagada"] {
+  background: var(--apagado);
+}
 .deskHead {
   display: flex;
   align-items: baseline;
@@ -96,6 +99,17 @@
 .call strong {
   color: var(--placa);
   font-size: 1.35em;
+}
+.conflict {
+  font-size: clamp(1.625rem, 2.5vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.checking {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--tinta);
+  font-weight: 700;
 }
 .second {
   display: grid;

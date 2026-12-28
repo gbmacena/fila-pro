@@ -19,6 +19,14 @@ describe("mergeStaffState", () => {
     expect(merged.total).toBe(1);
   });
 
+  it("a presença é sempre a que acabou de chegar", () => {
+    const merged = mergeStaffState(
+      staffState([counter(1, { version: 3 })]),
+      staffState([counter(1, { version: 2, inUse: true })]),
+    );
+    expect(merged.counters[0]).toMatchObject({ version: 3, inUse: true });
+  });
+
   it("com a mesma versão vale o que acabou de chegar", () => {
     const merged = mergeStaffState(
       staffState([counter(1, { version: 2 })]),

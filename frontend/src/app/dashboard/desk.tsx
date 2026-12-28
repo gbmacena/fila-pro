@@ -6,6 +6,7 @@ import type { CounterView, StaffState } from "@/types";
 import { Plate } from "@/components/plate";
 import { Button } from "@/components/ui/button";
 import { useCounterActions } from "@/hooks/useCounterActions";
+import type { SeatConflict, useQueueState } from "@/hooks/useQueueState";
 import { useTicket } from "@/hooks/useTicket";
 import { formatWait, isSessionError, readableError } from "@/lib/messages";
 import styles from "./dashboard.module.css";
@@ -16,8 +17,12 @@ interface DeskProps {
   counter: CounterView;
   isLost: boolean;
   loadError: unknown;
-  applyCounter: (counter: CounterView) => void;
-  refetch: () => Promise<void>;
+  conflict: SeatConflict | null;
+  queue: Pick<
+    ReturnType<typeof useQueueState>,
+    "applyCounter" | "refetch" | "check" | "takeOver"
+  >;
+  onLeave: () => void;
 }
 
 /* O painel de um balcão: a senha dele, as ações e a fila de todos. */
@@ -27,26 +32,29 @@ export function Desk({
   counter,
   isLost,
   loadError,
-  applyCounter,
-  refetch,
+  conflict,
+  queue,
+  onLeave,
 }: DeskProps) {
   const {
     busy,
+    checking,
+    checkAgain,
     error: actionError,
     run,
-  } = useCounterActions({ token, counter, applyCounter, refetch });
+  } = useCounterActions({ token, counter, ...queue });
   const {
     ticket,
     createTicket,
     isLoading: isIssuing,
     error: issueError,
     reset: resetTicket,
-  } = useTicket({ onSuccess: () => void refetch() });
+  } = useTicket({ onSuccess: () => void queue.refetch() });
   const [calling, setCalling] = useState<string | null>(null);
 
   const { next, total, counters } = state;
   const { current } = counter;
-  const canCall = next.length > 0;
+  const canCall = next.length > 0 && !conflict;
   const nextCode = next[0]?.code ?? null;
   const others = counters.filter(
     ({ id, active, current }) => id !== counter.id && (active || current),
@@ -82,13 +90,19 @@ export function Desk({
     }
   };
 
-  const error = actionError ?? loadError;
+  const error = actionError ?? (checkAgain ? null : loadError);
   const sessionEnded = isSessionError(error) || isSessionError(issueError);
-  const buttonCode = busy === "call" ? calling : nextCode;
+  const isUnsure = !!checking || !!checkAgain;
+  const isCalling = busy === "call" && !isUnsure;
+  const buttonCode = isCalling ? calling : nextCode;
 
   return (
     <main className={styles.body}>
-      <section className={styles.desk} aria-label="Atendimento">
+      <section
+        className={styles.desk}
+        data-estado={conflict ? "apagada" : "normal"}
+        aria-label="Atendimento"
+      >
         <div className={styles.deskHead}>
           <h1>Balcão {counter.number}</h1>
           <p>
@@ -100,96 +114,132 @@ export function Desk({
         </div>
 
         {current ? (
-          <Plate code={current.code} />
+          <Plate code={current.code} state={conflict ? "apagada" : "normal"} />
         ) : (
           <div className={styles.empty}>
             <p>Ninguém em atendimento</p>
           </div>
         )}
 
-        <div className={styles.actions}>
-          {sessionEnded ? (
-            <div className="aviso" role="alert">
-              <span>{readableError(new Error("Unauthorized"))}</span>
-              <Link className="link" href="/login">
-                Entrar de novo
-              </Link>
+        {conflict ? (
+          <div className={styles.actions}>
+            <p className={styles.conflict} role="alert">
+              {conflict === "taken"
+                ? "Este balcão foi aberto em outra tela."
+                : "Este balcão já está aberto em outra tela."}
+            </p>
+            <div className={styles.second}>
+              <Button size="lg" onClick={queue.takeOver}>
+                {conflict === "taken" ? "Assumir de volta" : "Assumir"}
+              </Button>
+              <Button variant="outline" size="lg" onClick={onLeave}>
+                Escolher outro
+              </Button>
             </div>
-          ) : (
-            <>
-              {!!error && (
-                <div className="aviso" role="alert">
-                  <span>{readableError(error)}</span>
-                </div>
-              )}
-              {isLost && !error && (
-                <div className="aviso" role="alert">
-                  <span>
-                    A conexão ao vivo caiu. Tentando reconectar; a fila se
-                    atualiza sozinha na volta.
-                  </span>
-                </div>
-              )}
-            </>
-          )}
+          </div>
+        ) : (
+          <div className={styles.actions}>
+            {sessionEnded ? (
+              <div className="aviso" role="alert">
+                <span>{readableError(new Error("Unauthorized"))}</span>
+                <Link className="link" href="/login">
+                  Entrar de novo
+                </Link>
+              </div>
+            ) : (
+              <>
+                {!!error && (
+                  <div className="aviso" role="alert">
+                    <span>{readableError(error)}</span>
+                  </div>
+                )}
+                {checking && (
+                  <p className={styles.checking} role="status">
+                    {checking}
+                  </p>
+                )}
+                {checkAgain && (
+                  <div className="aviso" role="alert">
+                    <span>
+                      Sem resposta do servidor. Confira antes de chamar outra
+                      pessoa.
+                    </span>
+                    <button type="button" className="link" onClick={checkAgain}>
+                      Conferir de novo
+                    </button>
+                  </div>
+                )}
+                {isLost && !error && !checking && !checkAgain && (
+                  <div className="aviso" role="alert">
+                    <span>
+                      A conexão ao vivo caiu. Tentando reconectar; a fila se
+                      atualiza sozinha na volta.
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
 
-          <button
-            type="button"
-            className={styles.call}
-            onClick={callNext}
-            onKeyDown={(event) => {
-              if (event.repeat) event.preventDefault();
-            }}
-            aria-disabled={!canCall || busy !== null}
-            aria-keyshortcuts="F2"
-          >
-            <span>{busy === "call" ? "Chamando" : "Chamar próxima"}</span>
-            {buttonCode && <strong className="num">{buttonCode}</strong>}
-          </button>
-          <div className={styles.second}>
-            <Button
-              variant="ticket"
-              size="lg"
-              onClick={handleCreateTicket}
-              disabled={isIssuing}
+            <button
+              type="button"
+              className={styles.call}
+              onClick={callNext}
+              onKeyDown={(event) => {
+                if (event.repeat) event.preventDefault();
+              }}
+              aria-disabled={!canCall || busy !== null}
+              aria-keyshortcuts="F2"
             >
-              {isIssuing ? "Gerando" : "Gerar senha"}
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={finish}
-              disabled={!current || busy !== null}
-            >
-              {busy === "finish" ? "Finalizando" : "Finalizar atendimento"}
-            </Button>
-          </div>
-          {!!issueError && !sessionEnded && (
-            <div className="aviso" role="alert">
-              <span>{readableError(issueError)}</span>
+              <span>{isCalling ? "Chamando" : "Chamar próxima"}</span>
+              {buttonCode && <strong className="num">{buttonCode}</strong>}
+            </button>
+            <div className={styles.second}>
+              <Button
+                variant="ticket"
+                size="lg"
+                onClick={handleCreateTicket}
+                disabled={isIssuing}
+              >
+                {isIssuing ? "Gerando" : "Gerar senha"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={finish}
+                disabled={!current || busy !== null}
+              >
+                {busy === "finish" && !isUnsure
+                  ? "Finalizando"
+                  : "Finalizar atendimento"}
+              </Button>
             </div>
-          )}
-          <div className={styles.notes}>
-            <p className={styles.issued} role="status">
-              {ticket ? (
-                <>
-                  <strong>{ticket.code}</strong> gerada. Avise a pessoa.
-                </>
-              ) : (
-                `Senha nova entra como ${total + 1}ª da fila.`
-              )}
-            </p>
-            <p className={styles.hint}>
-              {canCall ? (
-                <>
-                  Tecla <kbd>F2</kbd> chama a próxima
-                </>
-              ) : (
-                "Ninguém na fila para chamar."
-              )}
-            </p>
+            {!!issueError && !sessionEnded && (
+              <div className="aviso" role="alert">
+                <span>{readableError(issueError)}</span>
+              </div>
+            )}
+            <div className={styles.notes}>
+              <p className={styles.issued} role="status">
+                {ticket ? (
+                  <>
+                    <strong>{ticket.code}</strong> gerada. Avise a pessoa.
+                  </>
+                ) : (
+                  `Senha nova entra como ${total + 1}ª da fila.`
+                )}
+              </p>
+              <p className={styles.hint}>
+                {canCall ? (
+                  <>
+                    Tecla <kbd>F2</kbd> chama a próxima
+                  </>
+                ) : (
+                  "Ninguém na fila para chamar."
+                )}
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       <section className={styles.queue} aria-label="Fila de espera">

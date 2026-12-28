@@ -32,7 +32,10 @@ export function mergeCounter(
 }
 
 const newest = (known: CounterView | undefined, incoming: CounterView) =>
-  known && known.version > incoming.version ? known : incoming;
+  known && known.version > incoming.version
+    ? // Entrar e sair de um balcão não muda a versão: a presença é sempre a que chegou.
+      { ...known, inUse: incoming.inUse }
+    : incoming;
 
 /* Quem já foi chamado sai da fila, mesmo que a lista seja de antes da chamada. */
 function withoutOpen(state: StaffState): StaffState {

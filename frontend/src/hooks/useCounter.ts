@@ -52,9 +52,10 @@ export function useCounter(counters: CounterView[] | undefined) {
   };
 }
 
-/* O último usado neste computador; sem ele, o único que existir. */
+/* O último usado neste computador; sem ele, o único que existir. Se estiver aberto em outra
+   tela, quem decide é a pessoa. */
 function suggest(counters: CounterView[]): CounterView | undefined {
-  const active = counters.filter(({ active }) => active);
+  const active = counters.filter(({ active, inUse }) => active && !inUse);
   const last = localStorage.getItem(STORAGE_KEYS.COUNTER);
   return (
     active.find(({ number }) => `${number}` === last) ??

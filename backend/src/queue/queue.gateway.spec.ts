@@ -30,7 +30,10 @@ describe('QueueGateway', () => {
     return client;
   };
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    findFirst.mockResolvedValue({ number: 1 });
+  });
 
   it.each([
     ['userId que não é texto', { userId: { not: '' } }],
@@ -57,7 +60,6 @@ describe('QueueGateway', () => {
   });
 
   it('quem cai durante a consulta não ocupa o balcão', async () => {
-    findFirst.mockResolvedValue({ number: 1 });
     const auth = { token: jwt.sign({ sub: 'c' }), counterId: 'b', tabId: 'x' };
 
     await connect(auth, false);

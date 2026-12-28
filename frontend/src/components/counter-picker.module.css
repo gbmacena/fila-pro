@@ -49,6 +49,24 @@
   background: var(--tinta);
   color: var(--papel);
 }
+.detail {
+  display: block;
+  font-size: var(--t-nota);
+  font-weight: 600;
+}
+.ask {
+  display: grid;
+  gap: var(--e-2);
+  padding: var(--e-3) 1.5rem;
+}
+.ask p {
+  font-weight: 700;
+}
+.ask div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
 .toggle {
   position: relative;
   z-index: 2;

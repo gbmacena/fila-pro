@@ -10,6 +10,7 @@ export function counter(
     number,
     active: true,
     version: 0,
+    inUse: false,
     current: code
       ? {
           id: `senha-${code}`,

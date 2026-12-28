@@ -8,7 +8,17 @@ import type { StaffState } from "@/types";
 import DashboardPage from "../page";
 
 let address: string;
-let sendUpdate: (state: StaffState) => void;
+// A conexão aberta por último, como o servidor a vê.
+let socket: {
+  auth: () => Record<string, unknown>;
+  onStatus: (status: string) => void;
+  on: {
+    queueUpdate: (state: StaffState) => void;
+    counterBusy: () => void;
+    counterTaken: () => void;
+  };
+};
+const sendUpdate = (state: StaffState) => socket.on.queueUpdate(state);
 const listeners = new Set<() => void>();
 
 // O endereço de verdade: trocar de balcão muda a URL, e a tela lê dela.
@@ -40,8 +50,8 @@ jest.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 jest.mock("@/services/socket", () => ({
-  openSocket: ({ on }: { on: { queueUpdate: typeof sendUpdate } }) => {
-    sendUpdate = on.queueUpdate;
+  openSocket: (options: typeof socket) => {
+    socket = options;
     return jest.fn();
   },
 }));
@@ -99,6 +109,33 @@ describe("Escolha do balcão", () => {
     localStorage.setItem("balcao", "3");
     await open(state);
     expect(address).toBe("/dashboard?balcao=3");
+  });
+
+  it("balcão aberto em outra tela: pergunta antes de assumir", async () => {
+    await open(staffState([counter(1), counter(2, { inUse: true })]));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Balcão 2.*Aberto em outra tela/ }),
+    );
+    expect(address).toBe("/dashboard");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "O balcão 2 está aberto em outra tela.",
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Assumir" }));
+    expect(address).toBe("/dashboard?balcao=2");
+    expect(socket.auth()).toMatchObject({
+      counterId: "balcao-2",
+      takeOver: true,
+    });
+
+    // Vale uma vez: uma reconexão não toma o balcão de volta sozinha.
+    act(() => socket.onStatus("online"));
+    expect(socket.auth()).toMatchObject({ takeOver: false });
+  });
+
+  it("não entra sozinho no único balcão se ele estiver em outra tela", async () => {
+    await open(staffState([counter(1, { inUse: true })]));
+    expect(screen.getByText("Em qual balcão você está?")).toBeInTheDocument();
   });
 
   it("trocar de balcão abre a escolha, mesmo com um balcão só", async () => {
@@ -241,5 +278,97 @@ describe("Painel do balcão", () => {
     expect(others).toHaveTextContent("Balcão 1 A004");
     expect(others).toHaveTextContent("Balcão 3 livre");
     expect(others).not.toHaveTextContent("Balcão 4");
+  });
+
+  describe("outra tela assumiu", () => {
+    it("trava as ações e deixa assumir de volta", async () => {
+      await open(staffState([counter(2)], ["A006"]), url);
+      act(() => socket.on.counterTaken());
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Este balcão foi aberto em outra tela.",
+      );
+      await userEvent.keyboard("{F2}");
+      expect(callNext).not.toHaveBeenCalled();
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "Assumir de volta" }),
+      );
+      expect(socket.auth()).toMatchObject({ takeOver: true });
+      act(() => socket.onStatus("online"));
+      expect(callButton()).toBeInTheDocument();
+    });
+  });
+
+  describe("a resposta se perdeu", () => {
+    const lost = new ApiError("x", 0);
+    const before = staffState([counter(2, { version: 7 })], ["A006", "A007"]);
+
+    it("a chamada valeu: mostra a senha, sem erro e sem chamar outra", async () => {
+      await open(before, url);
+      callNext.mockRejectedValue(lost);
+      getState.mockResolvedValue(
+        staffState([counter(2, { version: 8, code: "A006" })], ["A007"]),
+      );
+
+      await userEvent.click(callButton());
+
+      expect(await screen.findByText("em atendimento")).toBeInTheDocument();
+      expect(document.querySelector(".placa")).toHaveTextContent("A006");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(callNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("enquanto confere, trava os botões", async () => {
+      await open(before, url);
+      callNext.mockRejectedValue(lost);
+      getState.mockReturnValue(new Promise(() => {}));
+
+      await userEvent.click(callButton());
+      expect(
+        screen.getByText("Conferindo se a chamada valeu"),
+      ).toBeInTheDocument();
+
+      // O aviso ao vivo já mostra a senha nova: um segundo clique chamaria outra pessoa.
+      act(() =>
+        sendUpdate(
+          staffState([counter(2, { version: 8, code: "A006" })], ["A007"]),
+        ),
+      );
+      await userEvent.click(callButton());
+      expect(callNext).toHaveBeenCalledTimes(1);
+    });
+
+    it("não valeu: diz isso e deixa tentar de novo", async () => {
+      await open(before, url);
+      callNext.mockRejectedValueOnce(new ApiError("x", 503));
+
+      await userEvent.click(callButton());
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A chamada não foi feita. Tente de novo.",
+      );
+
+      callNext.mockResolvedValue(counter(2, { version: 8, code: "A006" }));
+      await userEvent.click(callButton());
+      expect(callNext).toHaveBeenCalledTimes(2);
+    });
+
+    it("não deu para conferir: segue travado até conferir de novo", async () => {
+      await open(before, url);
+      callNext.mockRejectedValue(lost);
+      getState.mockRejectedValueOnce(lost);
+
+      await userEvent.click(callButton());
+      const again = await screen.findByRole("button", {
+        name: "Conferir de novo",
+      });
+      await userEvent.click(callButton());
+      expect(callNext).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(again);
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "A chamada não foi feita.",
+      );
+    });
   });
 });

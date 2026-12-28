@@ -2,7 +2,8 @@ import type { CounterView, StaffState } from "@/types";
 import { ACTION_TIMEOUT_MS, api } from "@/lib/api";
 
 export const queueService = {
-  getState: (token: string) => api<StaffState>("/queue/state", { token }),
+  getState: (token: string, timeout?: number) =>
+    api<StaffState>("/queue/state", { token, timeout }),
 };
 
 /* O balcão em que a ação acontece, com a versão que a tela estava mostrando. */

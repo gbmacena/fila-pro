@@ -29,7 +29,7 @@ export default function PublicPanel() {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const close = openSocket({
-      auth: { userId },
+      auth: () => ({ userId }),
       onStatus: setConnection,
       on: {
         publicQueueUpdate: (data: PanelState) => {

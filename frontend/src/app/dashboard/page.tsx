@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Wifi, WifiOff } from "lucide-react";
@@ -37,11 +37,14 @@ function Waiting({ children }: { children: string }) {
 
 function Dashboard() {
   const { user, token, logout, isAuthenticated, isLoading } = useAuth();
-  const { state, connection, error, refetch, applyCounter } =
-    useQueueState(token);
+  // O balcão só é conhecido depois da lista; a conexão é refeita dizendo qual é.
+  const [seat, setSeat] = useState<string>();
+  const queue = useQueueState(token, seat);
+  const { state, connection, error, conflict, refetch, applyCounter } = queue;
   const { counter, isEntering, notice, choose, leave } = useCounter(
     state?.counters,
   );
+  if (counter?.id !== seat) setSeat(counter?.id);
   const router = useRouter();
 
   useEffect(() => {
@@ -138,15 +141,19 @@ function Dashboard() {
           counter={counter}
           isLost={isLost}
           loadError={error}
-          applyCounter={applyCounter}
-          refetch={refetch}
+          conflict={conflict}
+          queue={queue}
+          onLeave={leave}
         />
       ) : (
         <CounterPicker
           token={token}
           counters={state.counters}
           notice={notice}
-          onChoose={choose}
+          onChoose={(number, takeOver) => {
+            if (takeOver) queue.takeOver();
+            choose(number);
+          }}
           applyCounter={applyCounter}
           refetch={refetch}
         />

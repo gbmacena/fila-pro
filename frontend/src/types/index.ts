@@ -24,6 +24,8 @@ export interface CounterView {
   number: number;
   active: boolean;
   version: number;
+  /* Há uma tela conectada neste balcão. */
+  inUse: boolean;
   current: null | {
     id: string;
     code: string;

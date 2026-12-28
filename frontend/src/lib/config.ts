@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   TOKEN: "token",
   USER: "user",
   COUNTER: "balcao",
+  TAB: "aba",
 } as const;
 
 export const ERROR_MESSAGES = {

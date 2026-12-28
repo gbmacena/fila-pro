@@ -71,3 +71,7 @@ export async function api<T>(
   if (!result?.success) throw new ApiError(ERROR_MESSAGES.NETWORK_ERROR, 0);
   return result.data;
 }
+
+/* A resposta se perdeu ou o servidor falhou: a ação pode ter valido ou não. */
+export const isUncertain = (error: unknown) =>
+  error instanceof ApiError && (error.status === 0 || error.status >= 500);
