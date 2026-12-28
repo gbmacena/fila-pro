@@ -68,6 +68,7 @@ export interface PanelState {
 /* A posição vem nula quando a senha foi gerada, mas a conta da fila falhou. */
 export interface TicketResponse {
   code: string;
+  priority: boolean;
   position: number | null;
   estimatedWait: number | null;
 }

@@ -12,7 +12,7 @@ interface UseTicketReturn {
   ticket: TicketResponse | null;
   isLoading: boolean;
   error: unknown;
-  createTicket: () => Promise<TicketResponse | null>;
+  createTicket: (priority?: boolean) => Promise<TicketResponse | null>;
   reset: () => void;
 }
 
@@ -23,29 +23,32 @@ export const useTicket = (options: UseTicketOptions = {}): UseTicketReturn => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const createTicket = useCallback(async (): Promise<TicketResponse | null> => {
-    try {
-      setIsLoading(true);
-      setError(null);
+  const createTicket = useCallback(
+    async (priority = false): Promise<TicketResponse | null> => {
+      try {
+        setIsLoading(true);
+        setError(null);
 
-      const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
-      if (!token) {
-        throw new Error("Usuário não autenticado");
+        const token = localStorage.getItem(STORAGE_KEYS.TOKEN);
+        if (!token) {
+          throw new Error("Usuário não autenticado");
+        }
+
+        const newTicket = await ticketService.createTicket(token, priority);
+        setTicket(newTicket);
+
+        onSuccess?.(newTicket);
+        return newTicket;
+      } catch (err) {
+        setError(err);
+        onError?.(err as Error);
+        throw err;
+      } finally {
+        setIsLoading(false);
       }
-
-      const newTicket = await ticketService.createTicket(token);
-      setTicket(newTicket);
-
-      onSuccess?.(newTicket);
-      return newTicket;
-    } catch (err) {
-      setError(err);
-      onError?.(err as Error);
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [onSuccess, onError]);
+    },
+    [onSuccess, onError],
+  );
 
   const reset = useCallback(() => {
     setTicket(null);

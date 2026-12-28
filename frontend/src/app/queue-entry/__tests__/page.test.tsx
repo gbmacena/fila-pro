@@ -22,6 +22,7 @@ describe("Entrada na fila", () => {
   it("mostra a senha, a posição e a espera", async () => {
     createTicket.mockResolvedValue({
       code: "A012",
+      priority: false,
       position: 4,
       estimatedWait: 6,
     });
@@ -34,6 +35,7 @@ describe("Entrada na fila", () => {
   it("sem a posição, mostra só a senha", async () => {
     createTicket.mockResolvedValue({
       code: "A012",
+      priority: false,
       position: null,
       estimatedWait: null,
     });
@@ -41,5 +43,23 @@ describe("Entrada na fila", () => {
 
     expect(await screen.findByText("A012")).toBeInTheDocument();
     expect(screen.queryByText("Posição na fila")).not.toBeInTheDocument();
+  });
+
+  it("tira senha preferencial", async () => {
+    createTicket.mockResolvedValue({
+      code: "P003",
+      priority: true,
+      position: 2,
+      estimatedWait: 3,
+    });
+    render(<QueueEntry />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Senha preferencial" }),
+    );
+
+    expect(createTicket).toHaveBeenLastCalledWith("t", true);
+    expect(
+      await screen.findByText("Sua senha preferencial"),
+    ).toBeInTheDocument();
   });
 });

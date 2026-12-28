@@ -10,12 +10,12 @@ import { formatWait, isSessionError, readableError } from "@/lib/messages";
 
 export default function QueueEntry() {
   const [ticket, setTicket] = useState<TicketResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<"common" | "priority" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
 
-  const handleJoinQueue = async () => {
-    setLoading(true);
+  const takeTicket = async (kind: "common" | "priority") => {
+    setLoading(kind);
     setError(null);
     setNeedsLogin(false);
     try {
@@ -26,13 +26,16 @@ export default function QueueEntry() {
         return;
       }
 
-      const response = await ticketService.createTicket(token);
+      const response = await ticketService.createTicket(
+        token,
+        kind === "priority",
+      );
       setTicket(response);
     } catch (error: unknown) {
       setNeedsLogin(isSessionError(error));
       setError(readableError(error));
     } finally {
-      setLoading(false);
+      setLoading(null);
     }
   };
 
@@ -46,7 +49,9 @@ export default function QueueEntry() {
       </header>
       <main>
         <div className="fala">
-          <h1>{ticket ? "Agora é só esperar a chamada" : "Retire sua senha"}</h1>
+          <h1>
+            {ticket ? "Agora é só esperar a chamada" : "Retire sua senha"}
+          </h1>
           <p>
             {ticket
               ? "Anote ou fotografe o número. Ele aparece na tela quando chegar a sua vez."
@@ -56,7 +61,9 @@ export default function QueueEntry() {
 
         {ticket ? (
           <div className="bilhetao cresce" role="status">
-            <p className="text-xl font-extrabold">Sua senha</p>
+            <p className="text-xl font-extrabold">
+              {ticket.priority ? "Sua senha preferencial" : "Sua senha"}
+            </p>
             <p
               className="num my-7"
               style={{
@@ -108,11 +115,24 @@ export default function QueueEntry() {
             <Button
               size="lg"
               className="min-h-28 w-full text-3xl"
-              onClick={handleJoinQueue}
-              disabled={loading}
+              onClick={() => takeTicket("common")}
+              disabled={loading !== null}
             >
-              {loading ? "Gerando senha" : "Gerar minha senha"}
+              {loading === "common" ? "Gerando senha" : "Gerar minha senha"}
             </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              className="mt-4 min-h-16 w-full"
+              onClick={() => takeTicket("priority")}
+              disabled={loading !== null}
+              aria-describedby="preferencial"
+            >
+              {loading === "priority" ? "Gerando senha" : "Senha preferencial"}
+            </Button>
+            <p id="preferencial" className="mt-3">
+              Para quem tem direito a atendimento prioritário.
+            </p>
           </div>
         )}
       </main>

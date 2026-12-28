@@ -95,10 +95,10 @@ export function Desk({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [callNext]);
 
-  const handleCreateTicket = async () => {
+  const issue = async (priority: boolean) => {
     setSkippedId(null);
     try {
-      await createTicket();
+      await createTicket(priority);
     } catch {
       // O hook guarda o erro e a tela mostra.
     }
@@ -242,10 +242,18 @@ export function Desk({
               <Button
                 variant="ticket"
                 size="lg"
-                onClick={handleCreateTicket}
+                onClick={() => issue(false)}
                 disabled={isIssuing}
               >
                 {isIssuing ? "Gerando" : "Gerar senha"}
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => issue(true)}
+                disabled={isIssuing}
+              >
+                Gerar preferencial
               </Button>
             </div>
             {!!issueError && !sessionEnded && (
