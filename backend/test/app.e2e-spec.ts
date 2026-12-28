@@ -1,38 +1,26 @@
 // @ts-nocheck
-import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { AppModule } from './../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { clearDatabase, startApp } from './helpers';
 
 describe('FilaPro API (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    prisma = app.get(PrismaService);
-
-    // Porta aberta de verdade: os testes de concorrência mandam pedidos juntos.
-    await app.listen(0);
+    ({ app, prisma } = await startApp());
   });
 
   beforeEach(async () => {
-    await prisma.ticket.deleteMany();
-    await prisma.user.deleteMany();
+    await clearDatabase(prisma);
   });
 
   afterEach(async () => {
-    await prisma.ticket.deleteMany();
-    await prisma.user.deleteMany();
+    await clearDatabase(prisma);
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
     await app.close();
   });
 

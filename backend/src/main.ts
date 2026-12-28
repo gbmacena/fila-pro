@@ -1,8 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { CORS_ORIGINS } from './common/constants/app.constants';
-import { IoAdapter } from '@nestjs/platform-socket.io';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { setupApp } from './app.setup';
 import * as winston from 'winston';
 
 async function bootstrap() {
@@ -43,39 +41,7 @@ async function bootstrap() {
         logger.verbose(message, { context }),
     },
   });
-  app.useWebSocketAdapter(new IoAdapter(app));
-
-  app.enableCors({
-    origin: CORS_ORIGINS,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
-  });
-
-  const config = new DocumentBuilder()
-    .setTitle('FilaPro API')
-    .setDescription(
-      'API para gerenciamento de filas de atendimento em tempo real',
-    )
-    .setVersion('1.0')
-    .addTag('auth', 'Endpoints de autenticação')
-    .addTag('tickets', 'Gerenciamento de tickets/senhas')
-    .addTag('queue', 'Estado e controle da fila')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description: 'Enter JWT token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
+  setupApp(app);
 
   await app.listen(process.env.PORT ?? 3000);
   console.log(
