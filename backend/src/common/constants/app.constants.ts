@@ -15,12 +15,6 @@ export const AVERAGE_TIME_SAMPLE = 20;
 // Atendimento acima disso é senha esquecida aberta e não entra na média.
 export const MAX_SERVICE_MINUTES = 120;
 
-export enum TicketStatus {
-  WAITING = 'WAITING',
-  CALLING = 'CALLING',
-  DONE = 'DONE',
-}
-
 export enum QueueEvents {
   QUEUE_UPDATE = 'queueUpdate',
   PUBLIC_QUEUE_UPDATE = 'publicQueueUpdate',

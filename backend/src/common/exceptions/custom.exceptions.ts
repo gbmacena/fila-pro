@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import type { CounterView } from '../../queue/counter-view';
 
 export class UserAlreadyExistsException extends HttpException {
   constructor() {
@@ -18,29 +19,51 @@ export class UserNotAuthenticatedException extends HttpException {
   }
 }
 
-export class TicketNotFoundException extends HttpException {
-  constructor() {
-    super('Ticket not found', HttpStatus.NOT_FOUND);
-  }
-}
+export const CONFLICT_MESSAGES = {
+  COUNTER_CHANGED: 'Este balcão já mudou. Confira a senha atual.',
+  COUNTER_INACTIVE: 'Este balcão está desativado.',
+  COUNTER_BUSY: 'Finalize a senha aberta antes de desativar o balcão.',
+  COUNTER_LIMIT: 'O limite é de 20 balcões.',
+  QUEUE_EMPTY: 'Não há ninguém na fila para chamar.',
+  NO_CURRENT_TICKET: 'Nenhuma senha em atendimento neste balcão.',
+} as const;
 
-export class TicketAlreadyCalledException extends HttpException {
-  constructor() {
+export type ConflictCode = keyof typeof CONFLICT_MESSAGES;
+
+// O pedido é válido, mas o estado da fila não permite. A tela decide pelo `code`, nunca pelo texto.
+export class QueueConflictException extends HttpException {
+  constructor(
+    readonly code: ConflictCode,
+    counter?: CounterView,
+  ) {
     super(
-      'Outro atendente acabou de chamar. Confira a senha atual.',
+      {
+        statusCode: HttpStatus.CONFLICT,
+        code,
+        message: CONFLICT_MESSAGES[code],
+        counter,
+      },
       HttpStatus.CONFLICT,
     );
   }
 }
 
-export class NoTicketsInQueueException extends HttpException {
+// Também para balcão de outra conta: 403 confirmaria que o id existe.
+export class CounterNotFoundException extends HttpException {
   constructor() {
-    super('No tickets in queue', HttpStatus.BAD_REQUEST);
+    super('Balcão não encontrado.', HttpStatus.NOT_FOUND);
   }
 }
 
-export class ValidationException extends HttpException {
-  constructor(message: string) {
-    super(message, HttpStatus.BAD_REQUEST);
+export class DatabaseBusyException extends HttpException {
+  constructor() {
+    super(
+      {
+        statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+        code: 'DATABASE_BUSY',
+        message: 'O servidor está ocupado. Tente de novo.',
+      },
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
   }
 }

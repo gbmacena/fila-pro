@@ -103,6 +103,7 @@ describe('AuthService', () => {
           username: registerDto.username,
           email: registerDto.email,
           password: 'hashedpassword',
+          counters: { create: { number: 1 } },
         },
       });
     });

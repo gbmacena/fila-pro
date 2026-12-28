@@ -22,7 +22,8 @@ export function setupApp(app: INestApplication): void {
     .setVersion('1.0')
     .addTag('auth', 'Endpoints de autenticação')
     .addTag('tickets', 'Gerenciamento de tickets/senhas')
-    .addTag('queue', 'Estado e controle da fila')
+    .addTag('queue', 'Estado da fila')
+    .addTag('counters', 'Balcões: chamar e finalizar')
     .addBearerAuth(
       {
         type: 'http',

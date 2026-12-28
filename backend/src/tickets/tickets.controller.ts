@@ -4,6 +4,7 @@ import { QueueService } from '../queue/queue.service';
 import { QueuePublisher } from '../queue/queue.publisher';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { UserId } from '../common/decorators/user-id.decorator';
+import { ApiData } from '../common/decorators/api-data.decorator';
 import { CreateTicketResponseDto } from './dto/ticket.dto';
 import {
   ApiTags,
@@ -25,10 +26,8 @@ export class TicketsController {
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Criar nova senha/ticket na fila' })
-  @ApiResponse({
-    status: 201,
+  @ApiData(201, CreateTicketResponseDto, {
     description: 'Ticket criado com sucesso',
-    type: CreateTicketResponseDto,
   })
   @ApiResponse({ status: 401, description: 'Não autorizado' })
   async create(@UserId() userId: string): Promise<CreateTicketResponseDto> {

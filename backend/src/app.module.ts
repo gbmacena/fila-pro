@@ -7,6 +7,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { QueueModule } from './queue/queue.module';
+import { CountersModule } from './counters/counters.module';
 import { CommonModule } from './common/common.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { CommonModule } from './common/common.module';
     AuthModule,
     TicketsModule,
     QueueModule,
+    CountersModule,
   ],
   controllers: [AppController],
   providers: [

@@ -34,7 +34,12 @@ export class AuthService implements IAuthService {
 
     try {
       const user = await this.prisma.user.create({
-        data: { username, email, password: hashedPassword },
+        data: {
+          username,
+          email,
+          password: hashedPassword,
+          counters: { create: { number: 1 } },
+        },
       });
 
       const payload = { username: user.username, sub: user.id };

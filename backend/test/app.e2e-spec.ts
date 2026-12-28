@@ -36,6 +36,13 @@ describe('FilaPro API (e2e)', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
+
+      const counters = await request(app.getHttpServer())
+        .get('/counters')
+        .set('Authorization', `Bearer ${res.body.data.access_token}`);
+      expect(counters.body.data).toMatchObject([
+        { number: 1, active: true, version: 0, current: null },
+      ]);
     });
 
     it('login user', async () => {
@@ -106,27 +113,6 @@ describe('FilaPro API (e2e)', () => {
       expect(res.body.data.code).toBeDefined();
     });
 
-    it('two attendants calling together never get the same ticket', async () => {
-      const post = (path: string) =>
-        request(app.getHttpServer())
-          .post(path)
-          .set('Authorization', `Bearer ${token}`);
-      for (let i = 0; i < 3; i++) await post('/tickets');
-
-      const calls = await Promise.all([
-        post('/queue/call-next'),
-        post('/queue/call-next'),
-      ]);
-
-      const called = calls
-        .filter((res) => res.status === 201)
-        .map((res) => res.body.data.current);
-      expect(new Set(called).size).toBe(called.length);
-      expect(await prisma.ticket.count({ where: { status: 'CALLING' } })).toBe(
-        1,
-      );
-    });
-
     it('numbering restarts each day and yesterday stays out of the queue', async () => {
       await prisma.ticket.createMany({
         data: [
@@ -135,7 +121,7 @@ describe('FilaPro API (e2e)', () => {
             number: 1,
             day: '2020-01-01',
             userId,
-            status: 'CALLING',
+            status: 'DONE',
           },
           {
             code: 'A002',
@@ -162,7 +148,7 @@ describe('FilaPro API (e2e)', () => {
       const state = await request(app.getHttpServer()).get(
         `/queue/public-state/${userId}`,
       );
-      expect(state.body.data.current).toBeNull();
+      expect(state.body.data.calls).toEqual([]);
       expect(state.body.data.total).toBe(15);
     });
 

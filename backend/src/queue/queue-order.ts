@@ -19,3 +19,6 @@ export const aheadOf = ({
     : {
         OR: [{ priority: true }, { priority: false, number: { lt: number } }],
       }) satisfies Prisma.TicketWhereInput;
+
+// A mesma ordem, para a consulta que trava a próxima senha.
+export const QUEUE_ORDER_SQL = Prisma.sql`"priority" DESC, "number" ASC`;

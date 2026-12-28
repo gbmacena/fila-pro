@@ -1,91 +1,63 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { CounterDto } from '../../counters/dto/counter.dto';
 
-export class QueueStateDto {
-  @ApiProperty({
-    description: 'Código da senha sendo atendida atualmente',
-    example: 'A001',
-    nullable: true,
-  })
-  current: string | null;
+export class WaitingTicketDto {
+  @ApiProperty()
+  id: string;
 
-  @ApiProperty({
-    description: 'Próximas senhas na fila',
-    type: 'array',
-    items: {
-      type: 'object',
-      properties: {
-        code: { type: 'string', example: 'A002' },
-        position: { type: 'number', example: 1 },
-        estimatedWait: { type: 'number', example: 5 },
-      },
-    },
-  })
-  next: Array<{
-    code: string;
-    position: number;
-    estimatedWait: number;
-  }>;
+  @ApiProperty({ example: 'A006' })
+  code: string;
 
-  @ApiProperty({
-    description: 'Total de pessoas na fila',
-    example: 15,
-  })
-  total: number;
+  @ApiProperty({ description: 'Senha preferencial' })
+  priority: boolean;
 
-  @ApiProperty({
-    description: 'Tempo médio de atendimento em minutos',
-    example: 8,
-  })
-  averageTime: number;
+  @ApiProperty({ example: 1 })
+  position: number;
 
-  @ApiProperty({
-    description: 'Tempo estimado total de espera em minutos',
-    example: 40,
-  })
+  @ApiProperty({ description: 'Em minutos', example: 3 })
   estimatedWait: number;
 }
 
-export class PublicQueueStateDto {
-  @ApiProperty({
-    description: 'Código da senha sendo atendida atualmente',
-    example: 'A001',
-    nullable: true,
-  })
-  current: string | null;
+export class StaffStateDto {
+  @ApiProperty({ type: [CounterDto] })
+  counters: CounterDto[];
 
-  @ApiProperty({
-    description: 'Próximas senhas na fila (visão pública)',
-    type: 'array',
-    items: {
-      type: 'object',
-      properties: {
-        code: { type: 'string', example: 'A002' },
-        position: { type: 'number', example: 1 },
-        estimatedWait: { type: 'number', example: 5 },
-      },
-    },
-  })
-  next: Array<{
-    code: string;
-    position: number;
-    estimatedWait: number;
-  }>;
+  @ApiProperty({ description: 'As 20 próximas', type: [WaitingTicketDto] })
+  next: WaitingTicketDto[];
 
-  @ApiProperty({
-    description: 'Total de pessoas na fila',
-    example: 15,
-  })
+  @ApiProperty({ description: 'Pessoas na fila', example: 15 })
   total: number;
 
-  @ApiProperty({
-    description: 'Tempo médio de atendimento em minutos',
-    example: 8,
-  })
+  @ApiProperty({ description: 'Atendimento médio, em minutos', example: 8 })
   averageTime: number;
+}
 
+export class PanelCallDto {
+  @ApiProperty({ example: 'A005' })
+  code: string;
+
+  @ApiProperty({ description: 'Número do balcão', example: 2 })
+  counter: number;
+
+  @ApiProperty({ description: 'Quantas vezes foi chamada', example: 1 })
+  callCount: number;
+}
+
+export class PanelNextDto {
+  @ApiProperty({ example: 'A006' })
+  code: string;
+}
+
+export class PanelStateDto {
   @ApiProperty({
-    description: 'Tempo estimado total de espera em minutos',
-    example: 40,
+    description: 'Senhas de hoje em atendimento, a última chamada primeiro',
+    type: [PanelCallDto],
   })
-  estimatedWait: number;
+  calls: PanelCallDto[];
+
+  @ApiProperty({ description: 'As 5 próximas', type: [PanelNextDto] })
+  next: PanelNextDto[];
+
+  @ApiProperty({ description: 'Pessoas na fila', example: 15 })
+  total: number;
 }

@@ -8,6 +8,7 @@ import {
 import { ConflictException } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto, LoginDto, AuthResponseDto } from './dto/auth.dto';
+import { ApiData } from '../common/decorators/api-data.decorator';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 @ApiTags('auth')
@@ -17,10 +18,8 @@ export class AuthController {
 
   @Post('register')
   @ApiOperation({ summary: 'Registrar novo usuário/atendente' })
-  @ApiResponse({
-    status: 201,
+  @ApiData(201, AuthResponseDto, {
     description: 'Usuário registrado com sucesso',
-    type: AuthResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Dados inválidos' })
   @ApiResponse({ status: 409, description: 'Usuário já existe' })
@@ -45,11 +44,8 @@ export class AuthController {
 
   @Post('login')
   @ApiOperation({ summary: 'Fazer login no sistema' })
-  @ApiResponse({
-    status: 200,
-    description: 'Login realizado com sucesso',
-    type: AuthResponseDto,
-  })
+  @ApiData(201, AuthResponseDto, { description: 'Login realizado com sucesso' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos' })
   @ApiResponse({ status: 401, description: 'Credenciais inválidas' })
   async login(@Body() loginDto: LoginDto) {
     return await this.authService.login(loginDto.username, loginDto.password);

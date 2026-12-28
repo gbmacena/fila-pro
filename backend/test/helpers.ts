@@ -50,16 +50,28 @@ export async function clearDatabase(prisma: PrismaService) {
 let accounts = 0;
 
 // Direto no banco: não gasta tempo com bcrypt nem esbarra no limite do cadastro.
-export async function createAccount({ prisma }: TestApp) {
+export async function createAccount({ prisma }: TestApp, counters = 1) {
   const username = `conta-${++accounts}`;
   const user = await prisma.user.create({
-    data: { username, email: `${username}@exemplo.com.br`, password: 'x' },
+    data: {
+      username,
+      email: `${username}@exemplo.com.br`,
+      password: 'x',
+      counters: {
+        create: Array.from({ length: counters }, (_, i) => ({ number: i + 1 })),
+      },
+    },
+    include: { counters: { orderBy: { number: 'asc' } } },
   });
   const token = new JwtService({ secret: JWT_SECRET }).sign({
     sub: user.id,
     username,
   });
-  return { userId: user.id, token };
+  return {
+    userId: user.id,
+    token,
+    counterIds: user.counters.map(({ id }) => id),
+  };
 }
 
 export function client(url: string, token?: string) {
@@ -71,5 +83,18 @@ export function client(url: string, token?: string) {
     get: (path: string) => send('get', path),
     post: (path: string, body?: object) => send('post', path).send(body),
     patch: (path: string, body?: object) => send('patch', path).send(body),
+  };
+}
+
+export interface CounterBody {
+  id: string;
+  number: number;
+  active: boolean;
+  version: number;
+  current: null | {
+    id: string;
+    code: string;
+    callCount: number;
+    stale: boolean;
   };
 }
